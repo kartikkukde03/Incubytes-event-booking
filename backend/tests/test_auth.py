@@ -1,4 +1,5 @@
 from jose import jwt as jose_jwt
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -220,3 +221,23 @@ def test_login_overlong_password_returns_401(client):
     )
 
     assert response.status_code == 401
+
+
+def test_get_jwt_secret_key_raises_when_missing(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+
+    with pytest.raises(ValueError, match="JWT_SECRET_KEY"):
+        get_jwt_secret_key()
+
+
+def test_get_jwt_secret_key_raises_when_blank(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "   ")
+
+    with pytest.raises(ValueError, match="JWT_SECRET_KEY"):
+        get_jwt_secret_key()
+
+
+def test_get_jwt_secret_key_returns_configured_secret(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-only-secret-value")
+
+    assert get_jwt_secret_key() == "test-only-secret-value"

@@ -12,8 +12,11 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 
 def get_jwt_secret_key() -> str:
-    """Return the JWT signing key from environment variables (with a dev fallback)."""
-    return os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-in-production")
+    """Return the required JWT signing key from environment variables."""
+    secret = os.getenv("JWT_SECRET_KEY", "").strip()
+    if not secret:
+        raise ValueError("JWT_SECRET_KEY environment variable is not set")
+    return secret
 
 
 def hash_password(password: str) -> str:

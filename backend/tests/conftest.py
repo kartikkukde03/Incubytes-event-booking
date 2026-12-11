@@ -9,6 +9,12 @@ from app.main import app
 from app import models  # noqa: F401  Ensure ORM models are registered on Base.metadata
 
 
+@pytest.fixture(autouse=True)
+def set_test_jwt_secret(monkeypatch) -> None:
+    """Provide a deterministic test-only JWT secret key for test runs."""
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-only-jwt-secret-key")
+
+
 @pytest.fixture()
 def db_session(tmp_path, monkeypatch) -> Generator[Session, None, None]:
     """Create a fresh isolated SQLite file database for each test."""
