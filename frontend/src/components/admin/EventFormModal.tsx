@@ -164,7 +164,10 @@ export function EventFormModal({
           />
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={categorySelectId} className="text-sm font-semibold text-ink">
+            <label
+              htmlFor={categorySelectId}
+              className="font-mono text-xs font-bold uppercase tracking-wider text-ink"
+            >
               Category
               <span className="ml-1 text-accent" aria-hidden="true">
                 *
@@ -176,7 +179,7 @@ export function EventFormModal({
               required
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="min-h-12 w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 capitalize text-ink hover:border-ink-muted focus:border-ink"
+              className="min-h-11 w-full border-2 border-ink bg-surface px-3.5 py-2 font-mono text-xs font-semibold uppercase text-ink focus:bg-acid/10"
             >
               {categories.map((item) => (
                 <option key={item} value={item}>

@@ -159,52 +159,64 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const passwordError = touched.password || fieldErrors.password ? fieldErrors.password : undefined;
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 py-4 lg:grid-cols-12 lg:items-stretch">
+    <div className="mx-auto grid max-w-6xl border-2 border-ink bg-surface zine-shadow lg:grid-cols-12">
       <aside
         aria-label="StagePass overview"
-        className="flex flex-col justify-between rounded-3xl bg-ink p-7 text-white sm:p-9 lg:col-span-5"
+        className="relative flex flex-col justify-between overflow-hidden border-b-2 border-ink bg-ink p-7 text-canvas sm:p-10 lg:col-span-5 lg:border-b-0 lg:border-r-2"
       >
-        <div className="space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-mono text-xs uppercase tracking-wider text-stone-200">
-            <Ticket className="h-3.5 w-3.5 text-accent-soft" aria-hidden="true" />
-            <span>Direct Box Office</span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-6 right-4 select-none font-editorial text-[140px] leading-none italic text-white/[0.05]"
+        >
+          01
+        </span>
+
+        <div className="relative z-10 space-y-5">
+          <div className="inline-flex items-center gap-2 bg-accent px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
+            <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>BOX OFFICE // VOL.04</span>
           </div>
 
-          <div className="space-y-3">
-            <h2 className="font-display text-3xl font-semibold leading-tight text-white sm:text-4xl">
-              Seats worth showing up for.
-            </h2>
-            <p className="text-sm leading-relaxed text-stone-300">
-              Browse live concerts, theatre, conferences, and sports with real-time seat inventory
-              and instant digital ticket passes.
-            </p>
-          </div>
+          <h2 className="font-editorial text-5xl leading-[0.94] text-canvas sm:text-6xl">
+            Seats worth <span className="font-normal italic text-vermilion">showing up</span> for.
+          </h2>
+
+          <p className="text-sm leading-relaxed text-stone-300">
+            Browse live concerts, conferences, theatre, and sports with real-time seat inventory
+            and instant digital collector passes.
+          </p>
         </div>
 
-        <div className="mt-8 border-t border-dashed border-white/20 pt-6">
-          <dl className="grid grid-cols-2 gap-4 text-xs">
+        <div className="relative z-10 mt-8 border-2 border-canvas bg-canvas p-4 text-ink">
+          <div className="flex items-center justify-between border-b-2 border-ink pb-2">
+            <span className="font-mono text-[10px] font-bold uppercase">SPECIMEN // ACCESS</span>
+            <span className="border border-ink bg-acid px-2 py-0.5 font-mono text-[10px] font-bold">
+              LIVE SYNC
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 font-mono text-xs">
             <div>
-              <dt className="font-mono uppercase tracking-wider text-stone-400">Seat Hold</dt>
-              <dd className="mt-1 text-sm font-semibold text-white">Atomic &amp; verified</dd>
+              <span className="block text-[9px] text-ink-muted uppercase">SEAT HOLD</span>
+              <span className="font-bold text-ink">ATOMIC</span>
             </div>
             <div>
-              <dt className="font-mono uppercase tracking-wider text-stone-400">Passes</dt>
-              <dd className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-white">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                <span>Self-service cancel</span>
-              </dd>
+              <span className="block text-[9px] text-ink-muted uppercase">PASSES</span>
+              <span className="inline-flex items-center gap-1 font-bold text-ink">
+                <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                VERIFIED
+              </span>
             </div>
-          </dl>
+          </div>
         </div>
       </aside>
 
-      <section className="rounded-3xl border border-border bg-surface p-6 shadow-xs sm:p-9 lg:col-span-7">
-        <div className="mb-6 flex items-center gap-2 rounded-2xl border border-border bg-surface-muted p-1">
+      <section className="bg-surface p-6 sm:p-10 lg:col-span-7">
+        <div className="mb-6 flex items-center gap-1.5 border-2 border-ink bg-surface-muted p-1 zine-shadow-sm">
           <Link
             to="/login"
             aria-current={!isRegister ? "page" : undefined}
-            className={`flex-1 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-colors ${
-              !isRegister ? "bg-surface text-ink shadow-2xs" : "text-ink-muted hover:text-ink"
+            className={`flex-1 px-4 py-2 text-center font-display text-xs font-bold uppercase tracking-wider transition-colors sm:text-sm ${
+              !isRegister ? "bg-ink text-canvas" : "text-ink hover:bg-ink/10"
             }`}
           >
             Sign in
@@ -212,8 +224,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           <Link
             to="/register"
             aria-current={isRegister ? "page" : undefined}
-            className={`flex-1 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-colors ${
-              isRegister ? "bg-surface text-ink shadow-2xs" : "text-ink-muted hover:text-ink"
+            className={`flex-1 px-4 py-2 text-center font-display text-xs font-bold uppercase tracking-wider transition-colors sm:text-sm ${
+              isRegister ? "bg-ink text-canvas" : "text-ink hover:bg-ink/10"
             }`}
           >
             Create account
@@ -221,13 +233,16 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         </div>
 
         <div className="mb-6 space-y-1.5">
-          <h1 className="text-2xl font-semibold text-ink sm:text-3xl">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-accent">
+            {isRegister ? "PATRON REGISTRATION" : "PATRON ENTRY"}
+          </p>
+          <h1 className="font-editorial text-4xl leading-none text-ink sm:text-5xl">
             {isRegister ? "Create your StagePass account" : "Sign in to StagePass"}
           </h1>
           <p className="text-sm text-ink-muted">
             {isRegister
-              ? "Register to browse upcoming events, reserve seats, and manage your bookings."
-              : "Sign in to access upcoming events, your ticket passes, and box office controls."}
+              ? "Register to browse upcoming events, reserve seats, and manage your passes."
+              : "Sign in to access upcoming events, your ticket vault, and box office controls."}
           </p>
         </div>
 
@@ -303,7 +318,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 aria-pressed={showPassword}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
+                className="inline-flex min-h-8 items-center gap-1 border border-ink bg-canvas px-2 py-1 font-mono text-[11px] font-bold uppercase text-ink transition-colors hover:bg-acid cursor-pointer"
               >
                 {showPassword ? (
                   <>

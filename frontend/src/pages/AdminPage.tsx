@@ -103,21 +103,21 @@ export function AdminPage() {
   };
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-accent">
-            Admin Operations
-          </p>
-          <h1 className="text-3xl font-semibold text-ink sm:text-4xl">
+    <section className="space-y-8">
+      <div className="flex flex-col justify-between gap-4 border-2 border-ink bg-ink p-6 text-canvas zine-shadow sm:flex-row sm:items-center sm:p-8">
+        <div>
+          <span className="font-mono text-xs font-bold uppercase tracking-widest text-acid">
+            ADMIN OPERATIONS // INVENTORY LEDGER
+          </span>
+          <h1 className="mt-1 font-editorial text-4xl leading-none text-canvas sm:text-5xl">
             Box Office Admin
           </h1>
-          <p className="max-w-2xl text-sm text-ink-muted">
-            Create, update, and remove upcoming events, and expand seat capacity on active listings.
+          <p className="mt-2 font-mono text-xs text-stone-300">
+            Create, update, and delete events, and expand seat allocations on active listings.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
           <Button
             variant="secondary"
             size="md"
@@ -127,35 +127,35 @@ export function AdminPage() {
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>Refresh</span>
           </Button>
-          <Button size="md" onClick={openCreateModal}>
+          <Button variant="acid" size="md" onClick={openCreateModal}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>New event</span>
           </Button>
         </div>
       </div>
 
-      <dl className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs">
-          <dt className="font-mono text-xs uppercase tracking-wider text-ink-subtle">
+      <dl className="grid gap-5 sm:grid-cols-3">
+        <div className="border-2 border-ink bg-surface p-5 zine-shadow-sm">
+          <dt className="font-mono text-xs font-bold uppercase tracking-wider text-ink-muted">
             Upcoming Events
           </dt>
-          <dd className="mt-2 font-mono text-3xl font-bold tabular-nums text-ink">
+          <dd className="mt-2 font-display text-3xl font-extrabold tabular-nums text-ink">
             {metrics.totalEvents}
           </dd>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs">
-          <dt className="font-mono text-xs uppercase tracking-wider text-ink-subtle">
+        <div className="border-2 border-ink bg-surface p-5 zine-shadow-sm">
+          <dt className="font-mono text-xs font-bold uppercase tracking-wider text-ink-muted">
             Seats Available
           </dt>
-          <dd className="mt-2 font-mono text-3xl font-bold tabular-nums text-ink">
+          <dd className="mt-2 font-display text-3xl font-extrabold tabular-nums text-ink">
             {metrics.totalSeats}
           </dd>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-2xs">
-          <dt className="font-mono text-xs uppercase tracking-wider text-ink-subtle">
+        <div className="border-2 border-ink bg-acid p-5 zine-shadow-sm">
+          <dt className="font-mono text-xs font-bold uppercase tracking-wider text-ink">
             Sold Out
           </dt>
-          <dd className="mt-2 font-mono text-3xl font-bold tabular-nums text-ink">
+          <dd className="mt-2 font-display text-3xl font-extrabold tabular-nums text-ink">
             {metrics.soldOutCount}
           </dd>
         </div>
@@ -174,7 +174,7 @@ export function AdminPage() {
       ) : null}
 
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2" aria-label="Loading events">
+        <div className="grid gap-5 sm:grid-cols-2" aria-label="Loading events">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -191,49 +191,49 @@ export function AdminPage() {
           }
         />
       ) : !error ? (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-2xs">
-          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+        <div className="overflow-x-auto border-2 border-ink bg-surface zine-shadow">
+          <table className="w-full min-w-[780px] border-collapse text-left text-sm">
             <caption className="sr-only">Upcoming events inventory and actions</caption>
-            <thead className="border-b border-border bg-canvas font-mono text-xs uppercase tracking-wider text-ink-subtle">
+            <thead className="border-b-2 border-ink bg-ink font-mono text-xs uppercase tracking-wider text-canvas">
               <tr>
-                <th scope="col" className="px-5 py-3.5 font-semibold">
+                <th scope="col" className="px-5 py-3.5 font-bold">
                   Event
                 </th>
-                <th scope="col" className="px-4 py-3.5 font-semibold">
+                <th scope="col" className="px-4 py-3.5 font-bold">
                   Schedule &amp; Venue
                 </th>
-                <th scope="col" className="px-4 py-3.5 font-semibold">
+                <th scope="col" className="px-4 py-3.5 font-bold">
                   Price
                 </th>
-                <th scope="col" className="px-4 py-3.5 font-semibold">
+                <th scope="col" className="px-4 py-3.5 font-bold">
                   Seats
                 </th>
-                <th scope="col" className="px-5 py-3.5 text-right font-semibold">
+                <th scope="col" className="px-5 py-3.5 text-right font-bold">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y-2 divide-ink/15">
               {events.map((event) => {
                 const dateParts = formatEventDateTime(event.event_datetime);
                 return (
-                  <tr key={event.id} className="hover:bg-canvas/60">
+                  <tr key={event.id} className="hover:bg-canvas/70">
                     <th scope="row" className="px-5 py-4 align-top font-normal">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md border border-border bg-surface-muted px-2 py-0.5 font-mono text-xs font-semibold text-ink">
+                        <span className="border border-ink bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-ink">
                           {event.event_code}
                         </span>
-                        <Badge tone="neutral" className="capitalize">
-                          {event.category}
-                        </Badge>
+                        <Badge tone="neutral">{event.category}</Badge>
                       </div>
-                      <p className="mt-1.5 font-semibold text-ink">{event.name}</p>
+                      <p className="mt-1.5 font-editorial text-2xl leading-tight text-ink">
+                        {event.name}
+                      </p>
                     </th>
                     <td className="px-4 py-4 align-top text-ink-muted">
-                      <p className="font-medium text-ink">{event.venue}</p>
-                      <p className="mt-0.5 text-xs">{dateParts.fullLabel}</p>
+                      <p className="font-semibold text-ink">{event.venue}</p>
+                      <p className="mt-0.5 font-mono text-xs">{dateParts.fullLabel}</p>
                     </td>
-                    <td className="px-4 py-4 align-top font-mono font-semibold tabular-nums text-ink">
+                    <td className="px-4 py-4 align-top font-mono text-base font-bold tabular-nums text-ink">
                       {formatCurrency(event.ticket_price)}
                     </td>
                     <td className="px-4 py-4 align-top">
@@ -243,7 +243,7 @@ export function AdminPage() {
                             ? "danger"
                             : event.seats_available <= 5
                               ? "warning"
-                              : "success"
+                              : "acid"
                         }
                       >
                         {event.seats_available === 0
@@ -272,9 +272,8 @@ export function AdminPage() {
                           <span>Edit</span>
                         </Button>
                         <Button
-                          variant="secondary"
+                          variant="danger"
                           size="sm"
-                          className="border-red-300 text-danger hover:bg-danger-soft"
                           aria-label={`Delete ${event.name}`}
                           onClick={() => setDeleteTarget(event)}
                         >
