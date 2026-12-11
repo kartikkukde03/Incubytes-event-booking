@@ -209,4 +209,29 @@ describe("EventsPage", () => {
     expect(await screen.findByText(/Booking confirmed/i)).toBeInTheDocument();
     expect(screen.getByText("22 seats left")).toBeInTheDocument();
   });
+
+  it("supports sorting by price and filtering to available seats only", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(sampleEvents), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    renderEventsPage();
+    await screen.findByRole("heading", { name: "Blue Note Late Night" });
+
+    await user.selectOptions(screen.getByLabelText("Sort:"), "price-asc");
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(headings[0]).toHaveTextContent("The Glass Menagerie");
+    expect(headings[1]).toHaveTextContent("Blue Note Late Night");
+
+    await user.click(screen.getByRole("button", { name: /More filters/i }));
+    await user.click(screen.getByLabelText("Available seats only"));
+    expect(screen.queryByRole("heading", { name: "The Glass Menagerie" })).not.toBeInTheDocument();
+  });
 });
