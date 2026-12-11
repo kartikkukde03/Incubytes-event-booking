@@ -1,5 +1,5 @@
 import { AlertCircle } from "lucide-react";
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from "react";
 
 interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -8,16 +8,19 @@ interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   rightElement?: ReactNode;
 }
 
-export function InputField({
-  label,
-  hint,
-  error,
-  rightElement,
-  id: providedId,
-  className = "",
-  required,
-  ...rest
-}: InputFieldProps) {
+export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function InputField(
+  {
+    label,
+    hint,
+    error,
+    rightElement,
+    id: providedId,
+    className = "",
+    required,
+    ...rest
+  },
+  ref,
+) {
   const generatedId = useId();
   const id = providedId ?? generatedId;
   const hintId = hint ? `${id}-hint` : undefined;
@@ -45,6 +48,7 @@ export function InputField({
       ) : null}
 
       <input
+        ref={ref}
         id={id}
         required={required}
         aria-invalid={error ? "true" : undefined}
@@ -65,4 +69,4 @@ export function InputField({
       ) : null}
     </div>
   );
-}
+});
