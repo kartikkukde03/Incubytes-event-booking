@@ -1,7 +1,9 @@
+from jose import jwt as jose_jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import User
+from app.security import JWT_ALGORITHM, get_jwt_secret_key
 
 
 def test_register_user_success(client):
@@ -94,3 +96,127 @@ def test_register_short_password_returns_422(client):
     response = client.post("/api/auth/register", json=payload)
 
     assert response.status_code == 422
+
+
+def test_login_success_returns_jwt_token(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "name": "Alice",
+            "email": "alice@example.com",
+            "password": "strongpassword123",
+        },
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "alice@example.com",
+            "password": "strongpassword123",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["token_type"] == "bearer"
+    assert isinstance(data["access_token"], str)
+    assert len(data["access_token"].split(".")) == 3
+    assert data["user"]["email"] == "alice@example.com"
+    assert data["user"]["role"] == "user"
+    assert "hashed_password" not in data["user"]
+
+    claims = jose_jwt.decode(
+        data["access_token"],
+        get_jwt_secret_key(),
+        algorithms=[JWT_ALGORITHM],
+    )
+    assert claims["sub"] == str(data["user"]["id"])
+    assert claims["role"] == "user"
+    assert "exp" in claims
+
+
+def test_login_wrong_password_returns_401(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "name": "Alice",
+            "email": "alice@example.com",
+            "password": "strongpassword123",
+        },
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "alice@example.com",
+            "password": "wrongpassword",
+        },
+    )
+
+    assert response.status_code == 401
+    assert "invalid" in response.json()["detail"].lower()
+
+
+def test_login_nonexistent_email_returns_401(client):
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "nobody@example.com",
+            "password": "strongpassword123",
+        },
+    )
+
+    assert response.status_code == 401
+    assert "invalid" in response.json()["detail"].lower()
+
+
+def test_login_email_is_case_insensitive_and_trimmed(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "name": "Alice",
+            "email": "alice@example.com",
+            "password": "strongpassword123",
+        },
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "  ALICE@Example.com  ",
+            "password": "strongpassword123",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "access_token" in response.json()
+
+
+def test_login_missing_password_returns_422(client):
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "alice@example.com"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_login_overlong_password_returns_401(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "name": "Alice",
+            "email": "alice@example.com",
+            "password": "strongpassword123",
+        },
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "alice@example.com",
+            "password": "x" * 80,
+        },
+    )
+
+    assert response.status_code == 401
