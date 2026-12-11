@@ -10,9 +10,10 @@ from app import models  # noqa: F401  Ensure ORM models are registered on Base.m
 
 
 @pytest.fixture()
-def db_session(tmp_path) -> Generator[Session, None, None]:
+def db_session(tmp_path, monkeypatch) -> Generator[Session, None, None]:
     """Create a fresh isolated SQLite file database for each test."""
     db_file = tmp_path / "test_app.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file}")
     engine = create_db_engine(f"sqlite:///{db_file}")
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

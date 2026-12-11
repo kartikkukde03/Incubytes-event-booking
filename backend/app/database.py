@@ -1,8 +1,9 @@
 from collections.abc import Generator
+import logging
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 # Load environment variables from backend/.env if the file exists.
@@ -16,6 +17,7 @@ class Base(DeclarativeBase):
 
 # Cache engines by URL so production reuses one connection pool per database URL.
 _engines: dict[str, Engine] = {}
+logger = logging.getLogger(__name__)
 
 
 def normalize_database_url(database_url: str) -> str:
@@ -71,3 +73,21 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def verify_database_connection() -> None:
+    """Verify the database connection with SELECT 1 and log the result."""
+    try:
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
+        logger.info("Database connection successful")
+    except Exception:
+        logger.exception("Database connection failed")
+        raise
+
+
+def create_tables() -> None:
+    """Create all registered ORM tables if they do not exist yet."""
+    import app.models  # noqa: F401  Ensure ORM models are registered on Base.metadata
+
+    Base.metadata.create_all(bind=get_engine())
