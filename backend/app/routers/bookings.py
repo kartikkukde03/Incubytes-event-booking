@@ -7,14 +7,9 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Booking, Event, User
-from app.schemas import BookingCreate, BookingDetailResponse, BookingResponse
+from app.schemas import BookingCreate, BookingDetailResponse, BookingResponse, ensure_utc
 
 router = APIRouter(prefix="/api", tags=["bookings"])
-
-
-def _ensure_utc(value: datetime) -> datetime:
-    """Attach UTC timezone if a datetime loaded from DB is naive."""
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 @router.post(
@@ -38,7 +33,7 @@ def book_event(
             detail="Event not found",
         )
 
-    if _ensure_utc(event.event_datetime) <= datetime.now(timezone.utc):
+    if ensure_utc(event.event_datetime) <= datetime.now(timezone.utc):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot book tickets for a past event",
@@ -119,7 +114,7 @@ def cancel_booking(
             detail="Booking is already cancelled",
         )
 
-    if _ensure_utc(booking.event.event_datetime) <= datetime.now(timezone.utc):
+    if ensure_utc(booking.event.event_datetime) <= datetime.now(timezone.utc):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot cancel a booking after the event has started",

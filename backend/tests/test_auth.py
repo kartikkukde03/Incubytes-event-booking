@@ -99,6 +99,18 @@ def test_register_short_password_returns_422(client):
     assert response.status_code == 422
 
 
+def test_register_password_exceeding_72_utf8_bytes_returns_422(client):
+    payload = {
+        "name": "Bob",
+        "email": "bob@example.com",
+        "password": "🔑" * 20,  # 20 characters, 80 UTF-8 bytes
+    }
+
+    response = client.post("/api/auth/register", json=payload)
+
+    assert response.status_code == 422
+
+
 def test_login_success_returns_jwt_token(client):
     client.post(
         "/api/auth/register",

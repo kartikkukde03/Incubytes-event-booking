@@ -7,14 +7,9 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin
 from app.models import Booking, Event, User
-from app.schemas import AddSeatsRequest, EventCreate, EventResponse
+from app.schemas import AddSeatsRequest, EventCreate, EventResponse, ensure_utc
 
 router = APIRouter(prefix="/api/events", tags=["events"])
-
-
-def _ensure_utc(value: datetime) -> datetime:
-    """Attach UTC timezone if a datetime is naive."""
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 @router.post(
@@ -68,9 +63,9 @@ def search_events(
     if category and category.strip():
         query = query.where(func.lower(Event.category) == category.strip().lower())
     if start_date is not None:
-        query = query.where(Event.event_datetime >= _ensure_utc(start_date))
+        query = query.where(Event.event_datetime >= ensure_utc(start_date))
     if end_date is not None:
-        query = query.where(Event.event_datetime <= _ensure_utc(end_date))
+        query = query.where(Event.event_datetime <= ensure_utc(end_date))
     if min_price is not None:
         query = query.where(Event.ticket_price >= min_price)
     if max_price is not None:

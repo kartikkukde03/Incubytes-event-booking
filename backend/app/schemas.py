@@ -22,6 +22,11 @@ def normalize_non_blank(value: str) -> str:
     return cleaned
 
 
+def ensure_utc(value: datetime) -> datetime:
+    """Attach UTC timezone if a datetime is naive."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
 class UserCreate(BaseModel):
     """Request body schema for registering a new user."""
 
@@ -38,6 +43,13 @@ class UserCreate(BaseModel):
     @classmethod
     def validate_email(cls, value: str) -> str:
         return normalize_and_validate_email(value)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_bytes(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 UTF-8 bytes")
+        return value
 
 
 class UserResponse(BaseModel):
@@ -101,9 +113,7 @@ class EventCreate(BaseModel):
     @field_validator("event_datetime")
     @classmethod
     def ensure_timezone(cls, value: datetime) -> datetime:
-        if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value
+        return ensure_utc(value)
 
 
 class EventResponse(BaseModel):
