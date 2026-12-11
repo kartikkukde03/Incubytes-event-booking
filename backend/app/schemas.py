@@ -126,3 +126,23 @@ class AddSeatsRequest(BaseModel):
     """Request body schema for adding seats to an event."""
 
     seats: StrictInt = Field(..., ge=1)
+
+
+class BookingCreate(BaseModel):
+    """Request body schema for booking tickets to an event."""
+
+    tickets: StrictInt = Field(..., ge=1)
+
+
+class BookingResponse(BaseModel):
+    """Booking record returned by the API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    event_id: int
+    tickets: int
+    total_price: float
+    booked_at: datetime
+    status: str
