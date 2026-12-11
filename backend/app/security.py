@@ -3,7 +3,7 @@ import os
 
 import bcrypt
 from dotenv import load_dotenv
-from jose import jwt
+from jose import JWTError, jwt
 
 load_dotenv()
 
@@ -45,3 +45,15 @@ def create_access_token(
     )
     to_encode["exp"] = expire
     return jwt.encode(to_encode, get_jwt_secret_key(), algorithm=JWT_ALGORITHM)
+
+
+def decode_access_token(token: str) -> dict | None:
+    """Decode and verify a JWT access token; return payload or None if invalid/expired."""
+    try:
+        return jwt.decode(
+            token,
+            get_jwt_secret_key(),
+            algorithms=[JWT_ALGORITHM],
+        )
+    except JWTError:
+        return None
