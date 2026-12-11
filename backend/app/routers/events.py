@@ -97,14 +97,8 @@ def list_upcoming_events(
     )
 
 
-@router.put("/{event_id}", response_model=EventResponse)
-def update_event(
-    event_id: int,
-    payload: EventCreate,
-    db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
-) -> Event:
-    """Update an event's details (Admin only) while enforcing unique event_code."""
+def _get_event_or_404(db: Session, event_id: int) -> Event:
+    """Fetch an event by ID or raise 404 Not Found."""
     event = db.execute(
         select(Event).where(Event.id == event_id)
     ).scalar_one_or_none()
@@ -113,6 +107,18 @@ def update_event(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found",
         )
+    return event
+
+
+@router.put("/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    payload: EventCreate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> Event:
+    """Update an event's details (Admin only) while enforcing unique event_code."""
+    event = _get_event_or_404(db, event_id)
 
     conflicting = db.execute(
         select(Event).where(
@@ -132,3 +138,16 @@ def update_event(
     db.commit()
     db.refresh(event)
     return event
+
+
+@router.delete("/{event_id}")
+def delete_event(
+    event_id: int,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> dict[str, str]:
+    """Delete an event by ID (Admin only)."""
+    event = _get_event_or_404(db, event_id)
+    db.delete(event)
+    db.commit()
+    return {"message": "Event deleted"}
