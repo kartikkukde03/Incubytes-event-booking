@@ -60,17 +60,17 @@ export function CancelBookingDialog({
       open={Boolean(booking)}
       onClose={onClose}
       title="Cancel this booking?"
-      subtitle={`Reference #${booking.id} • ${booking.event.name}`}
+      subtitle={`${booking.booking_ref} • ${booking.event.title}`}
       lightDismiss={!isSubmitting}
     >
       <div className="space-y-5">
         <p className="text-sm leading-relaxed text-ink-muted">
           Cancelling releases your{" "}
           <strong className="font-semibold text-ink">
-            {booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}
+            {booking.quantity} {booking.quantity === 1 ? "ticket" : "tickets"}
           </strong>{" "}
-          ({formatCurrency(booking.total_price)}) back to the event&apos;s available seats.
-          This action cannot be undone.
+          ({formatCurrency(booking.total_paid_inr)}) back to the box office pool. This action
+          cannot be undone.
         </p>
 
         {error ? <ErrorBanner message={error} /> : null}

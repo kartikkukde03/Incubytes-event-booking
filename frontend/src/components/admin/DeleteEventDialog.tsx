@@ -59,12 +59,12 @@ export function DeleteEventDialog({
       open={Boolean(event)}
       onClose={onClose}
       title="Delete this event?"
-      subtitle={`${event.event_code} • ${event.name}`}
+      subtitle={`${event.ticket_code} • ${event.title}`}
       lightDismiss={!isSubmitting}
     >
       <div className="space-y-5">
         <p className="text-sm leading-relaxed text-ink-muted">
-          This permanently removes <strong className="text-ink">{event.name}</strong> from
+          This permanently removes <strong className="text-ink">{event.title}</strong> from
           the schedule. Events that already have bookings cannot be deleted.
         </p>
 

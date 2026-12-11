@@ -37,10 +37,10 @@ export function AddSeatsModal({
   }
 
   const parsedSeats = Number(seats);
-  const projectedTotal =
+  const projectedAvail =
     Number.isInteger(parsedSeats) && parsedSeats >= 1
-      ? event.seats_available + parsedSeats
-      : event.seats_available;
+      ? event.available_tickets + parsedSeats
+      : event.available_tickets;
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -52,7 +52,7 @@ export function AddSeatsModal({
     }
 
     if (!Number.isInteger(parsedSeats) || parsedSeats < 1) {
-      setError("Enter a whole number of at least 1 seat.");
+      setError("Enter a whole number of at least 1 ticket.");
       return;
     }
 
@@ -65,7 +65,7 @@ export function AddSeatsModal({
       setError(
         err instanceof ApiError
           ? err.message
-          : "Unable to add seats. Please try again.",
+          : "Unable to add tickets. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -76,22 +76,24 @@ export function AddSeatsModal({
     <Modal
       open={Boolean(event)}
       onClose={onClose}
-      title="Add seats to event"
-      subtitle={`${event.event_code} • ${event.name}`}
+      title="Add ticket capacity"
+      subtitle={`${event.ticket_code} • ${event.title}`}
       lightDismiss={!isSubmitting}
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="flex items-center justify-between rounded-2xl border border-border bg-canvas px-4 py-3 text-sm">
-          <span className="text-ink-muted">Current seats available</span>
+        <div className="flex items-center justify-between border-2 border-ink bg-surface px-4 py-3 text-sm">
+          <span className="font-mono text-xs font-bold uppercase text-ink-muted">
+            Available tickets
+          </span>
           <span className="font-mono text-base font-bold tabular-nums text-ink">
-            {event.seats_available} → {projectedTotal}
+            {event.available_tickets} → {projectedAvail}
           </span>
         </div>
 
         {error ? <ErrorBanner message={error} /> : null}
 
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
+          <p className="font-mono text-xs font-bold uppercase tracking-wider text-ink-muted">
             Quick presets
           </p>
           <div className="flex flex-wrap gap-2">
@@ -106,14 +108,14 @@ export function AddSeatsModal({
                   setError(null);
                 }}
               >
-                +{preset} seats
+                +{preset} tickets
               </Button>
             ))}
           </div>
         </div>
 
         <InputField
-          label="Seats to add"
+          label="Tickets to add"
           name="seats"
           type="number"
           min={1}
@@ -140,7 +142,7 @@ export function AddSeatsModal({
             isLoading={isSubmitting}
             loadingText="Updating..."
           >
-            Confirm add seats
+            Confirm add tickets
           </Button>
         </div>
       </form>

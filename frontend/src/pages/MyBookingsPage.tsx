@@ -8,15 +8,17 @@ import { CancelBookingDialog } from "../components/bookings/CancelBookingDialog"
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner, SkeletonCard } from "../components/ui/StatusFeedback";
 import { useAuth } from "../context/AuthContext";
+import { useBoxOffice } from "../context/BoxOfficeContext";
 import { useToast } from "../context/ToastContext";
 import type { BookingDetailItem } from "../types/api";
 import { useDocumentTitle } from "../utils/useDocumentTitle";
 
-type BookingFilterTab = "all" | "confirmed" | "cancelled";
+type BookingFilterTab = "all" | "CONFIRMED" | "CANCELLED";
 
 export function MyBookingsPage() {
   useDocumentTitle("My Bookings");
   const { token, user } = useAuth();
+  const { bumpFeedVersion } = useBoxOffice();
   const { notify } = useToast();
 
   const [bookings, setBookings] = useState<BookingDetailItem[]>([]);
@@ -50,8 +52,8 @@ export function MyBookingsPage() {
   }, [loadBookings]);
 
   const counts = useMemo(() => {
-    const confirmed = bookings.filter((b) => b.status === "confirmed").length;
-    const cancelled = bookings.filter((b) => b.status === "cancelled").length;
+    const confirmed = bookings.filter((b) => b.status === "CONFIRMED").length;
+    const cancelled = bookings.filter((b) => b.status === "CANCELLED").length;
     return { all: bookings.length, confirmed, cancelled };
   }, [bookings]);
 
@@ -63,10 +65,11 @@ export function MyBookingsPage() {
   const handleCancelled = (bookingId: number) => {
     setBookings((prev) =>
       prev.map((item) =>
-        item.id === bookingId ? { ...item, status: "cancelled" } : item,
+        item.id === bookingId ? { ...item, status: "CANCELLED" } : item,
       ),
     );
-    notify(`Booking #${bookingId} cancelled and seats returned.`, "success");
+    bumpFeedVersion();
+    notify("Booking cancelled and tickets returned to box office.", "success");
   };
 
   return (
@@ -80,7 +83,7 @@ export function MyBookingsPage() {
             My Ticket Stub Vault
           </h1>
           <p className="mt-2 font-mono text-xs text-stone-300">
-            Flip any pass to view archival booking details, or cancel confirmed passes before doors open.
+            Flip any pass to view archival details, or cancel confirmed passes to restore tickets.
           </p>
         </div>
 
@@ -109,8 +112,8 @@ export function MyBookingsPage() {
           {(
             [
               { key: "all", label: `All (${counts.all})` },
-              { key: "confirmed", label: `Confirmed (${counts.confirmed})` },
-              { key: "cancelled", label: `Cancelled (${counts.cancelled})` },
+              { key: "CONFIRMED", label: `Confirmed (${counts.confirmed})` },
+              { key: "CANCELLED", label: `Cancelled (${counts.cancelled})` },
             ] as const
           ).map((tab) => {
             const selected = activeTab === tab.key;
@@ -166,8 +169,8 @@ export function MyBookingsPage() {
         />
       ) : !error && visibleBookings.length === 0 ? (
         <EmptyState
-          title={`No ${activeTab} bookings`}
-          description={`You do not have any ${activeTab} bookings right now.`}
+          title={`No ${activeTab.toLowerCase()} bookings`}
+          description={`You do not have any ${activeTab.toLowerCase()} bookings right now.`}
           action={
             <Button variant="secondary" onClick={() => setActiveTab("all")}>
               Show all bookings

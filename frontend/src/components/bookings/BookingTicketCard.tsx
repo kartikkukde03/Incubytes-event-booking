@@ -3,7 +3,8 @@ import { useState } from "react";
 import type { BookingDetailItem } from "../../types/api";
 import {
   formatCurrency,
-  formatEventDateTime,
+  formatEventDate,
+  formatTimestamp,
   isBookingCancellable,
 } from "../../utils/formatters";
 import { Badge } from "../ui/Badge";
@@ -23,9 +24,12 @@ export function BookingTicketCard({
   now,
 }: BookingTicketCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
-  const eventDates = formatEventDateTime(booking.event.event_datetime);
-  const bookedDates = formatEventDateTime(booking.booked_at);
-  const isConfirmed = booking.status === "confirmed";
+  const eventDates = formatEventDate(
+    booking.event.event_date,
+    booking.event.event_time,
+  );
+  const bookedLabel = formatTimestamp(booking.created_at);
+  const isConfirmed = booking.status === "CONFIRMED";
   const cancellable = isBookingCancellable(booking, now);
 
   return (
@@ -36,16 +40,16 @@ export function BookingTicketCard({
         {/* FRONT FACE: OBSIDIAN COLLECTOR PASS & BARCODE */}
         <div
           aria-hidden={isFlipped || undefined}
-          className="flip-front flex min-h-[320px] flex-col justify-between border-2 border-ink bg-ink p-6 text-canvas zine-shadow"
+          className="flip-front flex min-h-[330px] flex-col justify-between border-2 border-ink bg-ink p-6 text-canvas zine-shadow"
         >
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-700 pb-3">
               <div className="flex items-center gap-2">
                 <span className="bg-accent px-2 py-0.5 font-mono text-xs font-bold text-white">
-                  {booking.event.event_code}
+                  {booking.event.ticket_code}
                 </span>
                 <span className="font-mono text-xs font-bold text-acid">
-                  #{booking.id}
+                  {booking.booking_ref}
                 </span>
                 <span className="font-mono text-[11px] uppercase text-stone-300">
                   {booking.event.category}
@@ -80,10 +84,10 @@ export function BookingTicketCard({
 
             <div className="mt-4">
               <h2 className="font-editorial text-3xl leading-none text-canvas sm:text-4xl">
-                {booking.event.name}
+                {booking.event.title}
               </h2>
               <p className="mt-2 font-mono text-xs text-stone-300">
-                {booking.event.venue} • {eventDates.fullLabel}
+                {booking.event.venue.name}, {booking.event.venue.city} • {eventDates.fullLabel}
               </p>
             </div>
 
@@ -93,15 +97,16 @@ export function BookingTicketCard({
                 <span className="truncate font-bold uppercase text-acid">{holderName}</span>
               </div>
               <div>
-                <span className="block text-[9px] uppercase text-stone-400">SEATS</span>
+                <span className="block text-[9px] uppercase text-stone-400">QUANTITY</span>
                 <span className="font-bold text-white">
-                  {booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}
+                  {String(booking.quantity).padStart(2, "0")}{" "}
+                  {booking.quantity === 1 ? "TICKET" : "TICKETS"}
                 </span>
               </div>
               <div className="text-right">
-                <span className="block text-[9px] uppercase text-stone-400">VALUE</span>
+                <span className="block text-[9px] uppercase text-stone-400">TOTAL PAID</span>
                 <span className="font-bold tabular-nums text-canvas">
-                  {formatCurrency(booking.total_price)}
+                  {formatCurrency(booking.total_paid_inr)}
                 </span>
               </div>
             </div>
@@ -145,7 +150,7 @@ export function BookingTicketCard({
                 <rect x="154" y="0" width="4" height="32" />
               </svg>
               <span className="mt-1 block font-mono text-[10px] tracking-[0.22em] text-acid">
-                PASS-{booking.id}-{booking.event.event_code}
+                {booking.booking_ref}
               </span>
             </div>
 
@@ -156,13 +161,13 @@ export function BookingTicketCard({
                 size="sm"
                 tabIndex={isFlipped ? -1 : 0}
                 onClick={() => onRequestCancel(booking)}
-                aria-label={`Cancel booking #${booking.id} for ${booking.event.name}`}
+                aria-label={`Cancel booking ${booking.booking_ref} for ${booking.event.title}`}
               >
                 Cancel booking
               </Button>
             ) : isConfirmed ? (
               <p className="font-mono text-[11px] font-medium text-stone-300">
-                Cancellation closed (event started)
+                Cancellation closed (event ended)
               </p>
             ) : null}
           </div>
@@ -171,12 +176,12 @@ export function BookingTicketCard({
         {/* BACK FACE: ARCHIVAL BOOKING RECORD */}
         <div
           aria-hidden={!isFlipped || undefined}
-          className="flip-back flex min-h-[320px] flex-col justify-between border-2 border-ink bg-surface p-6 text-ink zine-shadow"
+          className="flip-back flex min-h-[330px] flex-col justify-between border-2 border-ink bg-surface p-6 text-ink zine-shadow"
         >
           <div>
             <div className="flex items-center justify-between border-b-2 border-ink pb-3">
               <span className="font-mono text-xs font-bold uppercase text-accent">
-                ARCHIVAL RECORD // #{booking.id}
+                ARCHIVAL RECORD // {booking.booking_ref}
               </span>
               <button
                 type="button"
@@ -189,28 +194,42 @@ export function BookingTicketCard({
               </button>
             </div>
 
-            <p className="mt-4 font-editorial text-3xl text-ink">{booking.event.name}</p>
+            <p className="mt-4 font-editorial text-3xl text-ink">{booking.event.title}</p>
             <dl className="mt-4 space-y-2 border-l-4 border-vermilion pl-3.5 font-mono text-xs text-ink-muted">
               <div className="flex justify-between gap-2">
                 <dt className="uppercase">BOOKED AT</dt>
-                <dd className="font-semibold text-ink">{bookedDates.fullLabel}</dd>
+                <dd className="font-semibold text-ink">{bookedLabel}</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="uppercase">UNIT PRICE</dt>
                 <dd className="font-semibold text-ink">
-                  {formatCurrency(booking.event.ticket_price)}
+                  {formatCurrency(booking.unit_price_inr)}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
+                <dt className="uppercase">CONVENIENCE FEE</dt>
+                <dd className="font-semibold text-ink">
+                  {formatCurrency(booking.convenience_fee_inr)}
+                </dd>
+              </div>
+              {booking.discount_inr > 0 ? (
+                <div className="flex justify-between gap-2 text-success">
+                  <dt className="uppercase">PROMO ({booking.promo_code_applied})</dt>
+                  <dd className="font-bold">-{formatCurrency(booking.discount_inr)}</dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between gap-2">
                 <dt className="uppercase">VENUE</dt>
-                <dd className="font-semibold text-ink">{booking.event.venue}</dd>
+                <dd className="font-semibold text-ink">
+                  {booking.event.venue.name} ({booking.event.venue.venue_type})
+                </dd>
               </div>
             </dl>
           </div>
 
           <div className="flex items-center justify-between border-t-2 border-ink/20 pt-4 font-mono text-[11px]">
             <span>
-              VERIFIED EDITION // <strong>STAGEPASS VOL.04</strong>
+              VERIFIED EDITION // <strong>STAGEPASS INDIA</strong>
             </span>
             <span className="border border-ink bg-acid px-2 py-0.5 font-bold uppercase text-ink">
               {booking.status}

@@ -1,7 +1,7 @@
 import { Edit3, Plus, RefreshCw, Ticket, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
-import { listUpcomingEvents } from "../api/events";
+import { listEventsFeed } from "../api/events";
 import { AddSeatsModal } from "../components/admin/AddSeatsModal";
 import { DeleteEventDialog } from "../components/admin/DeleteEventDialog";
 import { EventFormModal } from "../components/admin/EventFormModal";
@@ -9,14 +9,16 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner, SkeletonCard } from "../components/ui/StatusFeedback";
 import { useAuth } from "../context/AuthContext";
+import { useBoxOffice } from "../context/BoxOfficeContext";
 import { useToast } from "../context/ToastContext";
 import type { EventItem } from "../types/api";
-import { formatCurrency, formatEventDateTime } from "../utils/formatters";
+import { formatCurrency, formatEventDate } from "../utils/formatters";
 import { useDocumentTitle } from "../utils/useDocumentTitle";
 
 export function AdminPage() {
   useDocumentTitle("Admin Console");
   const { token } = useAuth();
+  const { bumpFeedVersion } = useBoxOffice();
   const { notify } = useToast();
 
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -35,8 +37,8 @@ export function AdminPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await listUpcomingEvents(token);
-      setEvents(data);
+      const feed = await listEventsFeed(token);
+      setEvents(feed.events);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -53,11 +55,11 @@ export function AdminPage() {
   }, [loadEvents]);
 
   const metrics = useMemo(() => {
-    const totalSeats = events.reduce((sum, item) => sum + item.seats_available, 0);
-    const soldOutCount = events.filter((item) => item.seats_available === 0).length;
+    const totalAvailable = events.reduce((sum, item) => sum + item.available_tickets, 0);
+    const soldOutCount = events.filter((item) => item.available_tickets === 0).length;
     return {
       totalEvents: events.length,
-      totalSeats,
+      totalAvailable,
       soldOutCount,
     };
   }, [events]);
@@ -77,15 +79,13 @@ export function AdminPage() {
       const updated = isEdit
         ? prev.map((item) => (item.id === savedEvent.id ? savedEvent : item))
         : [...prev, savedEvent];
-      return [...updated].sort(
-        (a, b) =>
-          new Date(a.event_datetime).getTime() - new Date(b.event_datetime).getTime(),
-      );
+      return [...updated].sort((a, b) => a.event_date.localeCompare(b.event_date));
     });
+    bumpFeedVersion();
     notify(
       isEdit
-        ? `Updated ${savedEvent.name}.`
-        : `Created ${savedEvent.name} (${savedEvent.event_code}).`,
+        ? `Updated ${savedEvent.title}.`
+        : `Created ${savedEvent.title} (${savedEvent.ticket_code}).`,
       "success",
     );
   };
@@ -94,11 +94,13 @@ export function AdminPage() {
     setEvents((prev) =>
       prev.map((item) => (item.id === updatedEvent.id ? updatedEvent : item)),
     );
-    notify(`Added ${addedCount} seats to ${updatedEvent.name}.`, "success");
+    bumpFeedVersion();
+    notify(`Added ${addedCount} tickets to ${updatedEvent.title}.`, "success");
   };
 
   const handleDeleted = (eventId: number) => {
     setEvents((prev) => prev.filter((item) => item.id !== eventId));
+    bumpFeedVersion();
     notify("Event deleted.", "success");
   };
 
@@ -113,7 +115,7 @@ export function AdminPage() {
             Box Office Admin
           </h1>
           <p className="mt-2 font-mono text-xs text-stone-300">
-            Create, update, and delete events, and expand seat allocations on active listings.
+            Create, update, and delete events, and expand ticket pools on active listings.
           </p>
         </div>
 
@@ -145,10 +147,10 @@ export function AdminPage() {
         </div>
         <div className="border-2 border-ink bg-surface p-5 zine-shadow-sm">
           <dt className="font-mono text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Seats Available
+            Tickets Available
           </dt>
           <dd className="mt-2 font-display text-3xl font-extrabold tabular-nums text-ink">
-            {metrics.totalSeats}
+            {metrics.totalAvailable}
           </dd>
         </div>
         <div className="border-2 border-ink bg-acid p-5 zine-shadow-sm">
@@ -206,7 +208,7 @@ export function AdminPage() {
                   Price
                 </th>
                 <th scope="col" className="px-4 py-3.5 font-bold">
-                  Seats
+                  Pool
                 </th>
                 <th scope="col" className="px-5 py-3.5 text-right font-bold">
                   Actions
@@ -215,40 +217,42 @@ export function AdminPage() {
             </thead>
             <tbody className="divide-y-2 divide-ink/15">
               {events.map((event) => {
-                const dateParts = formatEventDateTime(event.event_datetime);
+                const dateParts = formatEventDate(event.event_date, event.event_time);
                 return (
                   <tr key={event.id} className="hover:bg-canvas/70">
                     <th scope="row" className="px-5 py-4 align-top font-normal">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="border border-ink bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-ink">
-                          {event.event_code}
+                          {event.ticket_code}
                         </span>
                         <Badge tone="neutral">{event.category}</Badge>
                       </div>
                       <p className="mt-1.5 font-editorial text-2xl leading-tight text-ink">
-                        {event.name}
+                        {event.title}
                       </p>
                     </th>
                     <td className="px-4 py-4 align-top text-ink-muted">
-                      <p className="font-semibold text-ink">{event.venue}</p>
+                      <p className="font-semibold text-ink">
+                        {event.venue.name}, {event.venue.city}
+                      </p>
                       <p className="mt-0.5 font-mono text-xs">{dateParts.fullLabel}</p>
                     </td>
                     <td className="px-4 py-4 align-top font-mono text-base font-bold tabular-nums text-ink">
-                      {formatCurrency(event.ticket_price)}
+                      {formatCurrency(event.ticket_price_inr)}
                     </td>
                     <td className="px-4 py-4 align-top">
                       <Badge
                         tone={
-                          event.seats_available === 0
+                          event.available_tickets === 0
                             ? "danger"
-                            : event.seats_available <= 5
+                            : event.available_tickets <= 15
                               ? "warning"
                               : "acid"
                         }
                       >
-                        {event.seats_available === 0
+                        {event.available_tickets === 0
                           ? "Sold out"
-                          : `${event.seats_available} left`}
+                          : `${event.available_tickets} / ${event.total_tickets} left`}
                       </Badge>
                     </td>
                     <td className="px-5 py-4 align-top text-right">
@@ -256,16 +260,16 @@ export function AdminPage() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          aria-label={`Add seats to ${event.name}`}
+                          aria-label={`Add tickets to ${event.title}`}
                           onClick={() => setSeatsTarget(event)}
                         >
                           <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Add seats</span>
+                          <span>Add tickets</span>
                         </Button>
                         <Button
                           variant="secondary"
                           size="sm"
-                          aria-label={`Edit ${event.name}`}
+                          aria-label={`Edit ${event.title}`}
                           onClick={() => openEditModal(event)}
                         >
                           <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -274,7 +278,7 @@ export function AdminPage() {
                         <Button
                           variant="danger"
                           size="sm"
-                          aria-label={`Delete ${event.name}`}
+                          aria-label={`Delete ${event.title}`}
                           onClick={() => setDeleteTarget(event)}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

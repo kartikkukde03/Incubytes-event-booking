@@ -3,47 +3,84 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
+import { BoxOfficeProvider } from "../context/BoxOfficeContext";
 import { ToastProvider } from "../context/ToastContext";
 import { MyBookingsPage } from "./MyBookingsPage";
 
 const bookingsFixture = [
   {
     id: 11,
+    booking_ref: "SP-IND-1101",
     user_id: 1,
     event_id: 3,
-    tickets: 2,
-    total_price: 110,
-    booked_at: "2026-12-10T11:00:00Z",
-    status: "confirmed",
+    quantity: 3,
+    unit_price_inr: 3499,
+    promo_code_applied: "STAGE10",
+    discount_inr: 500,
+    convenience_fee_inr: 525,
+    total_paid_inr: 10522,
+    status: "CONFIRMED",
+    created_at: "2026-12-10T11:00:00Z",
     event: {
       id: 3,
-      event_code: "ROCK-03",
-      name: "Midnight Echoes",
-      venue: "Warehouse Live",
-      category: "concert",
-      event_datetime: "2027-11-05T20:00:00Z",
-      ticket_price: 55,
-      seats_available: 18,
+      ticket_code: "DDJ-0032",
+      title: "Diljit Dosanjh",
+      subtitle: "Dil-Luminati India Tour",
+      category: "Concert",
+      venue_id: 1,
+      venue: {
+        id: 1,
+        name: "DY Patil Stadium",
+        city: "Mumbai",
+        venue_type: "Open-Air Stadium",
+      },
+      event_date: "2027-11-05",
+      event_time: "08:00 PM",
+      ticket_price_inr: 3499,
+      total_tickets: 120,
+      booked_tickets: 87,
+      available_tickets: 33,
+      is_featured: true,
+      banner_tag: "HEADLINER",
+      status: "ACTIVE",
       created_at: "2026-12-01T00:00:00Z",
     },
   },
   {
     id: 12,
+    booking_ref: "SP-IND-1102",
     user_id: 1,
     event_id: 4,
-    tickets: 1,
-    total_price: 30,
-    booked_at: "2026-12-09T11:00:00Z",
-    status: "cancelled",
+    quantity: 1,
+    unit_price_inr: 1299,
+    promo_code_applied: null,
+    discount_inr: 0,
+    convenience_fee_inr: 65,
+    total_paid_inr: 1364,
+    status: "CANCELLED",
+    created_at: "2026-12-09T11:00:00Z",
     event: {
       id: 4,
-      event_code: "PLAY-04",
-      name: "Stage Craft",
-      venue: "Studio B",
-      category: "theatre",
-      event_datetime: "2027-11-12T18:00:00Z",
-      ticket_price: 30,
-      seats_available: 40,
+      ticket_code: "ZK-0209",
+      title: "Zakir Khan — Tathastu Live",
+      subtitle: "Stand-Up Special",
+      category: "Comedy",
+      venue_id: 2,
+      venue: {
+        id: 2,
+        name: "NCPA Tata Theatre",
+        city: "Mumbai",
+        venue_type: "Performing Arts Auditorium",
+      },
+      event_date: "2027-11-12",
+      event_time: "08:00 PM",
+      ticket_price_inr: 1299,
+      total_tickets: 100,
+      booked_tickets: 89,
+      available_tickets: 11,
+      is_featured: false,
+      banner_tag: "FINAL FEW",
+      status: "ACTIVE",
       created_at: "2026-12-01T00:00:00Z",
     },
   },
@@ -54,7 +91,9 @@ function renderMyBookings() {
     <MemoryRouter>
       <AuthProvider>
         <ToastProvider>
-          <MyBookingsPage />
+          <BoxOfficeProvider>
+            <MyBookingsPage />
+          </BoxOfficeProvider>
         </ToastProvider>
       </AuthProvider>
     </MemoryRouter>,
@@ -69,8 +108,8 @@ describe("MyBookingsPage", () => {
         token: "jwt-user",
         user: {
           id: 1,
-          name: "Ada",
-          email: "ada@example.com",
+          name: "Aman",
+          email: "aman@example.com",
           role: "user",
           created_at: "2026-12-01T00:00:00Z",
         },
@@ -83,7 +122,7 @@ describe("MyBookingsPage", () => {
     localStorage.clear();
   });
 
-  it("loads bookings, filters by status tabs, and cancels a confirmed booking", async () => {
+  it("loads bookings, filters by status tabs, and cancels via PATCH /api/bookings/:id/cancel", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .fn()
@@ -97,12 +136,18 @@ describe("MyBookingsPage", () => {
         new Response(
           JSON.stringify({
             id: 11,
+            booking_ref: "SP-IND-1101",
             user_id: 1,
             event_id: 3,
-            tickets: 2,
-            total_price: 110,
-            booked_at: "2026-12-10T11:00:00Z",
-            status: "cancelled",
+            quantity: 3,
+            unit_price_inr: 3499,
+            promo_code_applied: "STAGE10",
+            discount_inr: 500,
+            convenience_fee_inr: 525,
+            total_paid_inr: 10522,
+            status: "CANCELLED",
+            created_at: "2026-12-10T11:00:00Z",
+            available_tickets: 36,
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),
@@ -111,28 +156,32 @@ describe("MyBookingsPage", () => {
 
     renderMyBookings();
 
-    expect(await screen.findByRole("heading", { name: "Midnight Echoes" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Stage Craft" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Diljit Dosanjh" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Zakir Khan — Tathastu Live" }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Confirmed \(1\)/i }));
-    expect(screen.getByRole("heading", { name: "Midnight Echoes" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Stage Craft" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Diljit Dosanjh" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Zakir Khan — Tathastu Live" }),
+    ).not.toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("button", { name: "Cancel booking #11 for Midnight Echoes" }),
+      screen.getByRole("button", { name: "Cancel booking SP-IND-1101 for Diljit Dosanjh" }),
     );
     await user.click(screen.getByRole("button", { name: "Yes, cancel booking" }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/bookings/11/cancel",
-        expect.objectContaining({ method: "POST" }),
+        expect.objectContaining({ method: "PATCH" }),
       );
     });
     expect(screen.getByText(/No confirmed bookings/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Cancelled \(2\)/i }));
-    expect(screen.getByRole("heading", { name: "Midnight Echoes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Diljit Dosanjh" })).toBeInTheDocument();
   });
 
   it("shows empty state with link to browse events when user has no bookings", async () => {
@@ -149,6 +198,9 @@ describe("MyBookingsPage", () => {
     renderMyBookings();
 
     expect(await screen.findByRole("heading", { name: "No bookings yet" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Browse upcoming events" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Browse upcoming events" })).toHaveAttribute(
+      "href",
+      "/",
+    );
   });
 });
