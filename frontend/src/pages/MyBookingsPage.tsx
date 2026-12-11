@@ -16,7 +16,7 @@ type BookingFilterTab = "all" | "confirmed" | "cancelled";
 
 export function MyBookingsPage() {
   useDocumentTitle("My Bookings");
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { notify } = useToast();
 
   const [bookings, setBookings] = useState<BookingDetailItem[]>([]);
@@ -70,17 +70,17 @@ export function MyBookingsPage() {
   };
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border bg-surface p-6 shadow-[var(--shadow-editorial)] sm:flex-row sm:items-center">
+    <section className="space-y-8">
+      <div className="flex flex-col justify-between gap-4 border-2 border-ink bg-ink p-6 text-canvas zine-shadow sm:flex-row sm:items-center sm:p-8">
         <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-accent">
-            Digital Wallet
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold text-ink sm:text-3xl">
-            My Bookings &amp; Passes
+          <span className="font-mono text-xs font-bold uppercase tracking-widest text-acid">
+            COLLECTOR ARCHIVE // HOLDER: {user?.name ?? "PATRON"}
+          </span>
+          <h1 className="mt-1 font-editorial text-4xl leading-none text-canvas sm:text-5xl">
+            My Ticket Stub Vault
           </h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Review confirmed tickets, booking totals, and cancel upcoming passes before the event begins.
+          <p className="mt-2 font-mono text-xs text-stone-300">
+            Flip any pass to view archival booking details, or cancel confirmed passes before doors open.
           </p>
         </div>
 
@@ -96,7 +96,7 @@ export function MyBookingsPage() {
           </Button>
           <Link
             to="/"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 border-2 border-canvas bg-accent px-4 py-2 font-display text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-acid hover:text-ink"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Book Another Event</span>
@@ -120,10 +120,10 @@ export function MyBookingsPage() {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setActiveTab(tab.key)}
-                className={`min-h-10 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
+                className={`min-h-10 border-2 border-ink px-4 py-1.5 font-mono text-xs font-bold uppercase transition-colors cursor-pointer ${
                   selected
-                    ? "border-ink bg-ink text-white shadow-2xs"
-                    : "border-border-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink"
+                    ? "bg-ink text-canvas zine-shadow-sm"
+                    : "bg-surface text-ink hover:bg-acid"
                 }`}
               >
                 {tab.label}
@@ -146,7 +146,7 @@ export function MyBookingsPage() {
       ) : null}
 
       {isLoading ? (
-        <div className="grid gap-6 lg:grid-cols-2" aria-label="Loading bookings">
+        <div className="grid gap-8 lg:grid-cols-2" aria-label="Loading bookings">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -158,7 +158,7 @@ export function MyBookingsPage() {
           action={
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+              className="inline-flex min-h-11 items-center justify-center border-2 border-ink bg-accent px-5 py-2.5 font-display text-xs font-bold uppercase tracking-wider text-white zine-shadow-sm transition-colors hover:bg-ink"
             >
               Browse upcoming events
             </Link>
@@ -175,11 +175,12 @@ export function MyBookingsPage() {
           }
         />
       ) : !error ? (
-        <ul className="grid gap-6 lg:grid-cols-2">
+        <ul className="grid gap-8 lg:grid-cols-2">
           {visibleBookings.map((booking) => (
             <li key={booking.id}>
               <BookingTicketCard
                 booking={booking}
+                holderName={user?.name}
                 onRequestCancel={(chosen) => setBookingToCancel(chosen)}
               />
             </li>

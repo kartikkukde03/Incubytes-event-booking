@@ -76,4 +76,22 @@ describe("BookingTicketCard", () => {
     expect(screen.getByText("Cancellation closed (event started)")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cancel booking/i })).not.toBeInTheDocument();
   });
+
+  it("flips between front gate pass and back archival record", async () => {
+    const user = userEvent.setup();
+    render(
+      <BookingTicketCard
+        booking={confirmedFutureBooking}
+        holderName="Ada"
+        onRequestCancel={vi.fn()}
+        now={new Date("2027-08-01T00:00:00Z")}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByText(/ARCHIVAL RECORD \/\/ #42/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Front pass" }));
+    expect(screen.getByRole("button", { name: "Details" })).toBeInTheDocument();
+  });
 });
