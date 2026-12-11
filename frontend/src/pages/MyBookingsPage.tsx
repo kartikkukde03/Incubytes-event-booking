@@ -1,4 +1,4 @@
-import { RefreshCw, Ticket } from "lucide-react";
+import { Plus, RefreshCw, Ticket } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyBookings } from "../api/bookings";
@@ -71,28 +71,37 @@ export function MyBookingsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
+      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-border bg-surface p-6 shadow-[var(--shadow-editorial)] sm:flex-row sm:items-center">
+        <div>
           <p className="font-mono text-xs font-semibold uppercase tracking-widest text-accent">
-            Your Passes
+            Digital Wallet
           </p>
-          <h1 className="text-3xl font-semibold text-ink sm:text-4xl">
-            My Bookings
+          <h1 className="mt-0.5 text-2xl font-bold text-ink sm:text-3xl">
+            My Bookings &amp; Passes
           </h1>
-          <p className="max-w-2xl text-sm text-ink-muted">
+          <p className="mt-1 text-sm text-ink-muted">
             Review confirmed tickets, booking totals, and cancel upcoming passes before the event begins.
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void loadBookings()}
-          disabled={isLoading}
-        >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          <span>Refresh</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadBookings()}
+            disabled={isLoading}
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+          <Link
+            to="/"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Book Another Event</span>
+          </Link>
+        </div>
       </div>
 
       {!isLoading && !error && bookings.length > 0 ? (
@@ -113,7 +122,7 @@ export function MyBookingsPage() {
                 onClick={() => setActiveTab(tab.key)}
                 className={`min-h-10 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
                   selected
-                    ? "border-ink bg-ink text-white"
+                    ? "border-ink bg-ink text-white shadow-2xs"
                     : "border-border-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink"
                 }`}
               >
@@ -137,7 +146,7 @@ export function MyBookingsPage() {
       ) : null}
 
       {isLoading ? (
-        <div className="space-y-4" aria-label="Loading bookings">
+        <div className="grid gap-6 lg:grid-cols-2" aria-label="Loading bookings">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -166,7 +175,7 @@ export function MyBookingsPage() {
           }
         />
       ) : !error ? (
-        <ul className="space-y-4">
+        <ul className="grid gap-6 lg:grid-cols-2">
           {visibleBookings.map((booking) => (
             <li key={booking.id}>
               <BookingTicketCard

@@ -31,49 +31,40 @@ export function BookingTicketCard({
   const cancellable = isBookingCancellable(booking, now);
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xs md:flex-row">
-      <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md border border-border bg-surface-muted px-2 py-0.5 font-mono text-xs font-semibold text-ink">
-              #{booking.id}
-            </span>
-            <span className="rounded-md border border-border bg-canvas px-2 py-0.5 font-mono text-xs font-semibold text-ink-muted">
-              {booking.event.event_code}
-            </span>
-            <Badge tone="neutral" className="capitalize">
-              {booking.event.category}
-            </Badge>
-          </div>
-
-          <h2 className="mt-3 text-xl font-semibold text-ink sm:text-2xl">
-            {booking.event.name}
-          </h2>
-
-          <dl className="mt-3 grid gap-2 text-sm text-ink-muted sm:grid-cols-2">
-            <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-              <dt className="sr-only">Venue</dt>
-              <dd className="truncate">{booking.event.venue}</dd>
-            </div>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-              <dt className="sr-only">Event date and time</dt>
-              <dd>{eventDates.fullLabel}</dd>
-            </div>
-          </dl>
+    <article className="animate-card flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-[var(--shadow-editorial)]">
+      <div className="flex items-center justify-between bg-ink px-5 py-3.5 text-white">
+        <div className="flex items-center gap-2.5">
+          <span className="rounded-md bg-accent px-2.5 py-0.5 font-mono text-xs font-bold text-white">
+            {booking.event.event_code}
+          </span>
+          <span className="text-xs font-medium capitalize text-stone-300">
+            {booking.event.category}
+          </span>
         </div>
-
-        <p className="mt-4 text-xs text-ink-subtle">
-          Booked on {bookedDates.fullLabel}
-        </p>
+        <span className="font-mono text-xs font-semibold text-orange-300">
+          #{booking.id}
+        </span>
       </div>
 
-      <div aria-hidden="true" className="ticket-perforation shrink-0" />
+      <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
+        <div className="space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold text-ink sm:text-2xl">
+                {booking.event.name}
+              </h2>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-ink-subtle" aria-hidden="true" />
+                  {booking.event.venue}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5 text-ink-subtle" aria-hidden="true" />
+                  {eventDates.fullLabel}
+                </span>
+              </p>
+            </div>
 
-      <div className="flex flex-col justify-between gap-4 bg-canvas/70 p-5 sm:p-6 md:w-64 md:shrink-0">
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
             <Badge
               tone={isConfirmed ? "success" : "danger"}
               icon={
@@ -86,29 +77,87 @@ export function BookingTicketCard({
             >
               {isConfirmed ? "Confirmed" : "Cancelled"}
             </Badge>
-            <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-ink-muted">
-              <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-              {booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}
-            </span>
           </div>
 
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-subtle">
-              Total Paid
-            </p>
-            <p className="font-mono text-2xl font-bold tabular-nums text-ink">
-              {formatCurrency(booking.total_price)}
-            </p>
+          <div className="grid grid-cols-3 gap-3 rounded-2xl border border-border bg-canvas p-3.5">
+            <div>
+              <span className="block font-mono text-[10px] uppercase text-ink-subtle">
+                Booked
+              </span>
+              <span className="text-xs font-semibold text-ink">
+                {bookedDates.dateLabel}
+              </span>
+            </div>
+            <div>
+              <span className="block font-mono text-[10px] uppercase text-ink-subtle">
+                Seats
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-accent">
+                <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+                {booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="block font-mono text-[10px] uppercase text-ink-subtle">
+                Total Paid
+              </span>
+              <span className="font-mono text-xs font-bold tabular-nums text-ink">
+                {formatCurrency(booking.total_price)}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div>
+        <div className="ticket-divider mt-5 flex flex-wrap items-center justify-between gap-4 pt-4">
+          <div className="flex flex-col">
+            <svg
+              aria-hidden="true"
+              className="h-9 w-40 text-ink"
+              viewBox="0 0 180 40"
+              fill="currentColor"
+            >
+              <rect x="0" y="0" width="3" height="40" />
+              <rect x="6" y="0" width="1" height="40" />
+              <rect x="10" y="0" width="4" height="40" />
+              <rect x="17" y="0" width="2" height="40" />
+              <rect x="23" y="0" width="1" height="40" />
+              <rect x="27" y="0" width="5" height="40" />
+              <rect x="35" y="0" width="2" height="40" />
+              <rect x="41" y="0" width="3" height="40" />
+              <rect x="47" y="0" width="1" height="40" />
+              <rect x="52" y="0" width="4" height="40" />
+              <rect x="59" y="0" width="2" height="40" />
+              <rect x="65" y="0" width="3" height="40" />
+              <rect x="72" y="0" width="1" height="40" />
+              <rect x="76" y="0" width="5" height="40" />
+              <rect x="84" y="0" width="2" height="40" />
+              <rect x="90" y="0" width="1" height="40" />
+              <rect x="95" y="0" width="4" height="40" />
+              <rect x="102" y="0" width="2" height="40" />
+              <rect x="108" y="0" width="3" height="40" />
+              <rect x="114" y="0" width="1" height="40" />
+              <rect x="119" y="0" width="5" height="40" />
+              <rect x="128" y="0" width="2" height="40" />
+              <rect x="134" y="0" width="3" height="40" />
+              <rect x="140" y="0" width="1" height="40" />
+              <rect x="145" y="0" width="4" height="40" />
+              <rect x="153" y="0" width="2" height="40" />
+              <rect x="159" y="0" width="3" height="40" />
+              <rect x="166" y="0" width="1" height="40" />
+              <rect x="171" y="0" width="4" height="40" />
+              <rect x="178" y="0" width="2" height="40" />
+            </svg>
+            <span className="mt-1 font-mono text-[10px] tracking-[0.2em] text-ink-subtle">
+              PASS-{booking.id}-{booking.event.event_code}
+            </span>
+          </div>
+
           {cancellable ? (
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              className="w-full border-red-300 text-danger hover:bg-danger-soft"
+              className="border-red-300 text-danger hover:bg-danger-soft"
               onClick={() => onRequestCancel(booking)}
               aria-label={`Cancel booking #${booking.id} for ${booking.event.name}`}
             >
