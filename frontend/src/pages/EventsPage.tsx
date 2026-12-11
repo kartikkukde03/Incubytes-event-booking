@@ -2,6 +2,7 @@ import { RefreshCw, Ticket } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import { listUpcomingEvents, searchEvents } from "../api/events";
+import { BookingModal } from "../components/events/BookingModal";
 import { EventCard } from "../components/events/EventCard";
 import {
   EventFiltersBar,
@@ -13,12 +14,14 @@ import {
 import { Button } from "../components/ui/Button";
 import { EmptyState, ErrorBanner, SkeletonCard } from "../components/ui/StatusFeedback";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import type { EventItem } from "../types/api";
 import { useDocumentTitle } from "../utils/useDocumentTitle";
 
 export function EventsPage() {
   useDocumentTitle("Upcoming Events");
   const { token } = useAuth();
+  const { notify } = useToast();
 
   const [filters, setFilters] = useState<EventFilterValues>(INITIAL_EVENT_FILTERS);
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -56,6 +59,25 @@ export function EventsPage() {
   }, [filters, loadEvents]);
 
   const filtersApplied = hasActiveEventFilters(filters);
+
+  const handleBooked = (eventId: number, ticketsBooked: number) => {
+    setEvents((prev) =>
+      prev.map((item) =>
+        item.id === eventId
+          ? { ...item, seats_available: Math.max(0, item.seats_available - ticketsBooked) }
+          : item,
+      ),
+    );
+    setSelectedEvent((prev) =>
+      prev && prev.id === eventId
+        ? { ...prev, seats_available: Math.max(0, prev.seats_available - ticketsBooked) }
+        : prev,
+    );
+    notify(
+      `Reserved ${ticketsBooked} ${ticketsBooked === 1 ? "ticket" : "tickets"}.`,
+      "success",
+    );
+  };
 
   return (
     <section className="space-y-6">
@@ -145,11 +167,12 @@ export function EventsPage() {
         </ul>
       ) : null}
 
-      {selectedEvent ? (
-        <div className="sr-only" aria-live="polite">
-          Selected {selectedEvent.name}
-        </div>
-      ) : null}
+      <BookingModal
+        event={selectedEvent}
+        token={token}
+        onClose={() => setSelectedEvent(null)}
+        onBooked={handleBooked}
+      />
     </section>
   );
 }

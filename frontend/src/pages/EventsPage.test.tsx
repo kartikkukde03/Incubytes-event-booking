@@ -170,4 +170,43 @@ describe("EventsPage", () => {
       expect(screen.getByRole("heading", { name: "Blue Note Late Night" })).toBeInTheDocument();
     });
   });
+
+  it("opens BookingModal on Book click, submits tickets, and updates seats remaining", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([sampleEvents[0]]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 50,
+            user_id: 1,
+            event_id: 1,
+            tickets: 2,
+            total_price: 110,
+            booked_at: "2026-12-11T12:00:00Z",
+            status: "confirmed",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderEventsPage();
+    expect(await screen.findByText("24 seats left")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Book tickets for Blue Note Late Night" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Increase ticket quantity" }));
+    await user.click(screen.getByRole("button", { name: /Confirm booking/i }));
+
+    expect(await screen.findByText(/Booking confirmed/i)).toBeInTheDocument();
+    expect(screen.getByText("22 seats left")).toBeInTheDocument();
+  });
 });
