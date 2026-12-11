@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin
-from app.models import Event, User
+from app.models import Booking, Event, User
 from app.schemas import AddSeatsRequest, EventCreate, EventResponse
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -146,8 +146,17 @@ def delete_event(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> dict[str, str]:
-    """Delete an event by ID (Admin only)."""
+    """Delete an event by ID (Admin only) if it has no existing bookings."""
     event = _get_event_or_404(db, event_id)
+    has_booking = db.execute(
+        select(Booking.id).where(Booking.event_id == event_id).limit(1)
+    ).scalar_one_or_none()
+    if has_booking is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete an event with existing bookings",
+        )
+
     db.delete(event)
     db.commit()
     return {"message": "Event deleted"}

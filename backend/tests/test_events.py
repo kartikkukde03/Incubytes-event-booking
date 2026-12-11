@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Event, User
+from app.models import Booking, Event, User
 from app.security import create_access_token, hash_password
 
 
@@ -513,6 +513,31 @@ def test_delete_nonexistent_event_returns_404(client, db_session: Session):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Event not found"
+
+
+def test_delete_event_with_existing_bookings_returns_conflict(
+    client,
+    db_session: Session,
+):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    user_headers = _make_auth_header(db_session, "buyer@example.com", "user")
+    event = _seed_event(db_session, event_code="EVT-BOOKED", name="Booked Concert")
+
+    book_res = client.post(
+        f"/api/events/{event.id}/book",
+        json={"tickets": 2},
+        headers=user_headers,
+    )
+    assert book_res.status_code == 201
+
+    response = client.delete(f"/api/events/{event.id}", headers=admin_headers)
+
+    assert response.status_code == 409
+    assert "bookings" in response.json()["detail"].lower()
+    still_exists = db_session.execute(
+        select(Event).where(Event.id == event.id)
+    ).scalar_one_or_none()
+    assert still_exists is not None
 
 
 # --- POST /api/events/{id}/add-seats ---
