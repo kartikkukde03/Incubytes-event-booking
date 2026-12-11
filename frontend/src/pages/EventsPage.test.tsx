@@ -83,6 +83,50 @@ describe("EventsPage", () => {
     expect(screen.getByRole("button", { name: /Sold out/i })).toBeDisabled();
   });
 
+  it("searches events using /api/events/search and clears filters back to /api/events", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(sampleEvents), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([sampleEvents[0]]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(sampleEvents), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderEventsPage();
+    await screen.findByRole("heading", { name: "Blue Note Late Night" });
+
+    await user.type(screen.getByLabelText("Search events"), "Blue Note");
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/events/search?name=Blue+Note",
+        expect.anything(),
+      );
+    });
+    expect(screen.queryByRole("heading", { name: "The Glass Menagerie" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "The Glass Menagerie" })).toBeInTheDocument();
+    });
+  });
+
   it("renders empty state when there are no upcoming events", async () => {
     vi.stubGlobal(
       "fetch",
