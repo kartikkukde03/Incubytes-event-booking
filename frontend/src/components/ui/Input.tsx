@@ -30,7 +30,10 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-semibold text-ink">
+        <label
+          htmlFor={id}
+          className="font-mono text-xs font-bold uppercase tracking-wider text-ink"
+        >
           {label}
           {required ? (
             <span className="ml-1 text-accent" aria-hidden="true">
@@ -42,7 +45,7 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
       </div>
 
       {hint ? (
-        <p id={hintId} className="text-xs text-ink-subtle">
+        <p id={hintId} className="font-mono text-[11px] text-ink-subtle">
           {hint}
         </p>
       ) : null}
@@ -53,16 +56,16 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
         required={required}
         aria-invalid={error ? "true" : undefined}
         aria-describedby={describedBy}
-        className={`min-h-12 w-full rounded-xl border bg-surface px-3.5 py-2.5 text-ink placeholder:text-ink-subtle transition-colors ${
+        className={`min-h-11 w-full border-2 bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-ink-subtle transition-colors ${
           error
-            ? "border-danger focus:border-danger"
-            : "border-border-strong hover:border-ink-muted focus:border-ink"
+            ? "border-danger bg-danger-soft/30 focus:border-danger"
+            : "border-ink focus:bg-acid/10"
         } ${className}`}
         {...rest}
       />
 
       {error ? (
-        <p id={errorId} className="flex items-center gap-1.5 text-xs font-medium text-danger">
+        <p id={errorId} className="flex items-center gap-1.5 text-xs font-semibold text-danger">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </p>

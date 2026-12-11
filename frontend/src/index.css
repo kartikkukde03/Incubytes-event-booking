@@ -1,23 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-editorial: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-display: "Syne", "Plus Jakarta Sans", sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-canvas: #faf8f5;
+  --color-canvas: #f4efe6;
   --color-surface: #ffffff;
-  --color-surface-muted: #f3efea;
-  --color-border: #e7e5e4;
-  --color-border-strong: #d6d3d1;
+  --color-surface-muted: #e8e0d2;
+  --color-border: #0d0c0b;
+  --color-border-strong: #0d0c0b;
 
-  --color-ink: #1c1917;
-  --color-ink-muted: #57534e;
-  --color-ink-subtle: #66605b;
+  --color-ink: #0d0c0b;
+  --color-ink-secondary: #171513;
+  --color-ink-muted: #524d47;
+  --color-ink-subtle: #625d58;
 
-  --color-accent: #c2410c;
-  --color-accent-hover: #9a3412;
-  --color-accent-soft: #fff7ed;
+  /* Accessible vermilion for solid fills with white text (>= 4.8:1 WCAG AA) */
+  --color-accent: #c93208;
+  --color-accent-hover: #a82805;
+  --color-accent-soft: #fff1ec;
+
+  /* Bright neon vermilion & acid lime for dark obsidian surfaces and borders */
+  --color-vermilion: #ff4d1c;
+  --color-acid: #c8f135;
 
   --color-success: #15803d;
   --color-success-soft: #ecfdf3;
@@ -25,9 +32,6 @@
   --color-warning-soft: #fffbeb;
   --color-danger: #b91c1c;
   --color-danger-soft: #fef2f2;
-
-  --shadow-editorial: 0 4px 20px -2px rgb(28 25 23 / 0.05), 0 1px 3px 0 rgb(28 25 23 / 0.04);
-  --shadow-editorial-hover: 0 14px 30px -6px rgb(28 25 23 / 0.11), 0 4px 10px -2px rgb(194 65 12 / 0.08);
 }
 
 @layer base {
@@ -46,13 +50,14 @@
     min-height: 100dvh;
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    overflow-x: hidden;
     text-align: start;
   }
 
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
+    font-family: var(--font-editorial);
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
@@ -75,9 +80,21 @@
   }
 
   :where(a:any-link, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 3px solid var(--color-accent);
+    outline: 3px solid var(--color-vermilion);
     outline-offset: 2px;
   }
+}
+
+/* Analog Film Grain Overlay */
+.film-grain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
 }
 
 /* Accessible visually-hidden utility (reveals focusable skip links on focus) */
@@ -99,12 +116,12 @@
   left: 0.75rem;
   z-index: 100;
   padding: 0.625rem 1rem;
-  border-radius: 0.5rem;
   background-color: var(--color-ink);
-  color: #ffffff;
-  font-weight: 600;
+  color: var(--color-acid);
+  font-family: var(--font-mono);
+  font-weight: 700;
   text-decoration: none;
-  outline: 3px solid var(--color-accent);
+  outline: 3px solid var(--color-vermilion);
   outline-offset: 2px;
 }
 
@@ -116,67 +133,152 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgb(28 25 23 / 0.58);
+  background-color: rgb(13 12 11 / 0.78);
 }
 
-/* Ticket perforation notch dividers */
-.ticket-divider {
+/* Brutalist Editorial Zine Shadows */
+.zine-shadow {
+  box-shadow: 5px 5px 0 var(--color-ink);
+}
+
+.zine-shadow-hover {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.zine-shadow-hover:hover {
+  box-shadow: 8px 8px 0 var(--color-vermilion);
+  transform: translate(-2px, -2px);
+}
+
+.zine-shadow-sm {
+  box-shadow: 3px 3px 0 var(--color-ink);
+}
+
+/* Zine Perforation & Notches */
+.stub-perforation {
   position: relative;
-  border-top: 2px dashed var(--color-border);
+  border-top: 2px dashed rgb(13 12 11 / 0.24);
 }
 
-.ticket-divider::before,
-.ticket-divider::after {
+.stub-perforation::before,
+.stub-perforation::after {
   content: "";
   position: absolute;
   top: -11px;
   width: 20px;
   height: 20px;
   background-color: var(--color-canvas);
-  border: 1px solid var(--color-border);
+  border: 2px solid var(--color-ink);
   border-radius: 9999px;
+  z-index: 10;
 }
 
-.ticket-divider::before {
+.stub-perforation::before {
   left: -31px;
-  border-left-color: transparent;
-  border-bottom-color: transparent;
-  transform: rotate(45deg);
 }
 
-.ticket-divider::after {
+.stub-perforation::after {
   right: -31px;
-  border-right-color: transparent;
-  border-top-color: transparent;
-  transform: rotate(45deg);
 }
 
-.modal-ticket-divider {
+.stub-perforation-dark {
   position: relative;
-  border-top: 2px dashed var(--color-border);
+  border-top: 2px dashed rgb(244 239 230 / 0.25);
 }
 
-.modal-ticket-divider::before,
-.modal-ticket-divider::after {
+.stub-perforation-dark::before,
+.stub-perforation-dark::after {
   content: "";
   position: absolute;
-  top: -10px;
-  width: 18px;
-  height: 18px;
-  background-color: var(--color-surface);
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  background-color: var(--color-canvas);
+  border: 2px solid var(--color-ink);
   border-radius: 9999px;
-  box-shadow: inset 0 0 0 1px var(--color-border);
+  z-index: 10;
 }
 
-.modal-ticket-divider::before {
-  left: -30px;
+.stub-perforation-dark::before {
+  left: -31px;
 }
 
-.modal-ticket-divider::after {
-  right: -30px;
+.stub-perforation-dark::after {
+  right: -31px;
 }
 
-/* Subtle card entrance animation gated on reduced motion preference */
+/* 3D Collectible Pass Flip in Vault */
+.perspective-1000 {
+  perspective: 1200px;
+}
+
+.flip-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.is-flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-front,
+.flip-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+/* Holographic Foil Shimmer on Hover */
+.holo-card {
+  position: relative;
+}
+
+.holo-foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 50%),
+    rgb(200 241 53 / 0.2) 0%,
+    rgb(255 77 28 / 0.16) 35%,
+    transparent 75%
+  );
+  mix-blend-mode: overlay;
+  z-index: 20;
+}
+
+.holo-card:hover .holo-foil {
+  opacity: 1;
+}
+
+/* Kinetic Marquee & Vinyl Spin (gated on reduced-motion) */
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
@@ -188,10 +290,37 @@ dialog::backdrop {
   }
 }
 
+.animate-marquee {
+  display: flex;
+  width: max-content;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .animate-card {
-    animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  .animate-marquee {
+    animation: marqueeScroll 32s linear infinite;
   }
+  .animate-marquee:hover {
+    animation-play-state: paused;
+  }
+  .group:hover .vinyl-disc {
+    animation: spinSlow 9s linear infinite;
+  }
+  .animate-card {
+    animation: fadeSlideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-ink);
+  border-radius: 99px;
 }
 
 @media (forced-colors: active) {

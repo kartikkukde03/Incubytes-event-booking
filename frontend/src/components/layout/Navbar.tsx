@@ -1,4 +1,4 @@
-import { LogOut, Menu, ShieldCheck, Ticket, X } from "lucide-react";
+import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -16,45 +16,60 @@ export function Navbar() {
     navigate("/login");
   };
 
-  const pillNavClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
+  const zineNavClass = ({ isActive }: { isActive: boolean }) =>
+    `inline-flex items-center gap-2 px-4 py-1.5 font-display text-xs sm:text-sm font-bold uppercase tracking-wider transition-all ${
       isActive
-        ? "bg-ink text-white shadow-xs"
-        : "text-ink-muted hover:text-ink"
+        ? "bg-ink text-canvas"
+        : "text-ink hover:bg-ink/10"
     }`;
 
   const mobileNavClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+    `inline-flex items-center gap-2 px-3.5 py-2.5 font-display text-xs font-bold uppercase tracking-wider transition-colors ${
       isActive
-        ? "bg-ink text-white"
-        : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+        ? "bg-ink text-canvas"
+        : "text-ink hover:bg-surface-muted"
     }`;
 
   const userInitial = user?.name?.trim().charAt(0).toUpperCase() || "U";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/90 bg-canvas/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b-2 border-ink bg-canvas/95 backdrop-blur-md">
       <a href="#main-content" className="visually-hidden skip-link">
         Skip to main content
       </a>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
         <Link
           to={isAuthenticated ? "/" : "/login"}
-          className="group inline-flex items-center gap-3 text-ink no-underline"
+          className="group inline-flex items-center gap-3.5 text-ink no-underline"
         >
           <span
             aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white shadow-xs transition-colors group-hover:bg-accent-hover"
+            className="flex h-11 w-11 items-center justify-center border-2 border-ink bg-ink text-canvas transition-colors group-hover:bg-accent"
           >
-            <Ticket className="h-5 w-5" />
+            <svg
+              className="h-6 w-6"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+              <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+            </svg>
           </span>
           <span className="flex flex-col leading-none">
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
-              StagePass
+            <span className="flex items-center gap-2">
+              <span className="font-display text-xl font-extrabold uppercase tracking-tight text-ink">
+                StagePass
+              </span>
+              <span className="bg-accent px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+                VOL.04
+              </span>
             </span>
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
-              Box Office
+            <span className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+              Avant-Garde Box Office
             </span>
           </span>
         </Link>
@@ -63,16 +78,16 @@ export function Navbar() {
           <>
             <nav
               aria-label="Primary"
-              className="hidden items-center gap-1 rounded-full border border-border bg-stone-200/60 p-1 md:flex"
+              className="hidden items-center gap-1.5 border-2 border-ink bg-surface-muted p-1 zine-shadow-sm md:flex"
             >
-              <NavLink to="/" end className={pillNavClass}>
+              <NavLink to="/" end className={zineNavClass}>
                 Events
               </NavLink>
-              <NavLink to="/bookings" className={pillNavClass}>
+              <NavLink to="/bookings" className={zineNavClass}>
                 My Bookings
               </NavLink>
               {isAdmin ? (
-                <NavLink to="/admin" className={pillNavClass}>
+                <NavLink to="/admin" className={zineNavClass}>
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   Admin
                 </NavLink>
@@ -80,15 +95,15 @@ export function Navbar() {
             </nav>
 
             <div className="hidden items-center gap-2.5 md:flex">
-              <div className="flex items-center gap-2 rounded-full border border-border bg-surface py-1.5 pl-2 pr-3 shadow-2xs">
+              <div className="flex items-center gap-2.5 border-2 border-ink bg-ink px-3 py-1.5 text-canvas">
                 <span
                   aria-hidden="true"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft font-display text-xs font-bold text-accent"
+                  className="flex h-6 w-6 items-center justify-center bg-acid font-display text-xs font-extrabold text-ink"
                 >
                   {userInitial}
                 </span>
-                <span className="text-sm font-medium text-ink">{user.name}</span>
-                {isAdmin ? <Badge tone="accent">Admin</Badge> : null}
+                <span className="font-mono text-xs font-bold tracking-wide">{user.name}</span>
+                {isAdmin ? <Badge tone="acid">Admin</Badge> : null}
               </div>
               <Button variant="secondary" size="sm" onClick={handleLogout}>
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -102,7 +117,7 @@ export function Navbar() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-border-strong bg-surface text-ink md:hidden cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center border-2 border-ink bg-surface text-ink zine-shadow-sm md:hidden cursor-pointer"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -113,12 +128,19 @@ export function Navbar() {
           </>
         ) : (
           <nav aria-label="Account" className="flex items-center gap-2">
-            <NavLink to="/login" className={pillNavClass}>
+            <NavLink
+              to="/login"
+              className={({ isActive }) =>
+                `inline-flex min-h-10 items-center px-4 py-1.5 font-display text-xs font-bold uppercase tracking-wider border-2 border-ink transition-colors ${
+                  isActive ? "bg-ink text-canvas" : "bg-surface text-ink hover:bg-acid"
+                }`
+              }
+            >
               Sign in
             </NavLink>
             <NavLink
               to="/register"
-              className="inline-flex min-h-10 items-center justify-center rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+              className="inline-flex min-h-10 items-center justify-center border-2 border-ink bg-accent px-4 py-2 font-display text-xs font-bold uppercase tracking-wider text-white zine-shadow-sm transition-colors hover:bg-ink"
             >
               Create account
             </NavLink>
@@ -129,7 +151,7 @@ export function Navbar() {
       {isAuthenticated && user && mobileMenuOpen ? (
         <div
           id="mobile-nav-drawer"
-          className="border-t border-border bg-surface px-4 py-4 md:hidden"
+          className="border-t-2 border-ink bg-surface px-4 py-4 md:hidden"
         >
           <nav aria-label="Mobile Primary" className="flex flex-col gap-1.5">
             <NavLink
@@ -159,16 +181,16 @@ export function Navbar() {
             ) : null}
           </nav>
 
-          <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+          <div className="mt-4 flex items-center justify-between border-t-2 border-ink/20 pt-4">
             <div className="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-soft font-display text-xs font-bold text-accent"
+                className="flex h-7 w-7 items-center justify-center bg-ink font-display text-xs font-bold text-acid"
               >
                 {userInitial}
               </span>
-              <span className="text-sm font-semibold text-ink">{user.name}</span>
-              {isAdmin ? <Badge tone="accent">Admin</Badge> : null}
+              <span className="font-mono text-xs font-bold text-ink">{user.name}</span>
+              {isAdmin ? <Badge tone="acid">Admin</Badge> : null}
             </div>
             <Button variant="secondary" size="sm" onClick={handleLogout}>
               Sign out

@@ -47,28 +47,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2"
+        className="pointer-events-none fixed right-5 bottom-5 z-50 flex w-full max-w-sm flex-col gap-2.5"
       >
         {toasts.map((toast) => {
-          const styles =
+          const borderClass =
             toast.kind === "success"
-              ? "border-emerald-300 bg-success-soft text-success"
+              ? "border-acid"
               : toast.kind === "error"
-                ? "border-red-300 bg-danger-soft text-danger"
-                : "border-border-strong bg-surface text-ink";
+                ? "border-vermilion"
+                : "border-canvas/50";
 
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${styles}`}
+              className={`pointer-events-auto flex items-start justify-between gap-3 border-2 bg-ink px-4 py-3 font-mono text-xs font-medium text-canvas zine-shadow-sm ${borderClass}`}
             >
               <div className="flex items-start gap-2.5">
                 {toast.kind === "success" ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-acid" aria-hidden="true" />
                 ) : toast.kind === "error" ? (
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-vermilion" aria-hidden="true" />
                 ) : (
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-acid" aria-hidden="true" />
                 )}
                 <span>{toast.message}</span>
               </div>
@@ -76,7 +76,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismiss(toast.id)}
                 aria-label="Dismiss notification"
-                className="rounded-md p-1 opacity-75 hover:opacity-100 cursor-pointer"
+                className="p-0.5 text-stone-400 hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

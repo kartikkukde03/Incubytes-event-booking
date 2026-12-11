@@ -77,24 +77,28 @@ export function Modal({
       }}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      className={`m-auto w-[calc(100%-2rem)] ${maxWidthClass} rounded-2xl border border-border-strong bg-surface p-0 text-ink shadow-xl`}
+      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClass} border-2 border-ink bg-canvas p-0 text-ink shadow-2xl`}
     >
       {open ? (
         <div className="flex flex-col">
-          <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
+          <div className="flex items-start justify-between gap-4 border-b-2 border-ink bg-ink px-6 py-4 text-canvas">
             <div className="space-y-1">
-              <h1 id={titleId} className="text-xl font-semibold text-ink sm:text-2xl">
+              <h1 id={titleId} className="font-editorial text-2xl leading-none text-canvas sm:text-3xl">
                 {title}
               </h1>
-              {subtitle ? <p className="text-sm text-ink-muted">{subtitle}</p> : null}
+              {subtitle ? (
+                <p className="font-mono text-[11px] uppercase tracking-wider text-stone-300">
+                  {subtitle}
+                </p>
+              ) : null}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-ink-muted transition-colors hover:border-border hover:bg-surface-muted hover:text-ink cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center border border-canvas/30 bg-canvas text-ink transition-colors hover:bg-vermilion hover:text-white cursor-pointer"
             >
-              <X className="h-5 w-5" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
           <div className="px-6 py-5">{children}</div>
