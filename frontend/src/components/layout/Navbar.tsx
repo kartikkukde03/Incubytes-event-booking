@@ -1,4 +1,4 @@
-import { Menu, ShieldCheck, Ticket, X } from "lucide-react";
+import { LogOut, Menu, ShieldCheck, Ticket, X } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -16,27 +16,36 @@ export function Navbar() {
     navigate("/login");
   };
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+  const pillNavClass = ({ isActive }: { isActive: boolean }) =>
+    `inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-all ${
+      isActive
+        ? "bg-ink text-white shadow-xs"
+        : "text-ink-muted hover:text-ink"
+    }`;
+
+  const mobileNavClass = ({ isActive }: { isActive: boolean }) =>
+    `inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
       isActive
         ? "bg-ink text-white"
         : "text-ink-muted hover:bg-surface-muted hover:text-ink"
     }`;
 
+  const userInitial = user?.name?.trim().charAt(0).toUpperCase() || "U";
+
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-canvas/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-30 border-b border-border/90 bg-canvas/95 backdrop-blur-md">
       <a href="#main-content" className="visually-hidden skip-link">
         Skip to main content
       </a>
 
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           to={isAuthenticated ? "/" : "/login"}
-          className="inline-flex items-center gap-2.5 text-ink no-underline"
+          className="group inline-flex items-center gap-3 text-ink no-underline"
         >
           <span
             aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white shadow-xs"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white shadow-xs transition-colors group-hover:bg-accent-hover"
           >
             <Ticket className="h-5 w-5" />
           </span>
@@ -44,7 +53,7 @@ export function Navbar() {
             <span className="font-display text-lg font-bold tracking-tight text-ink">
               StagePass
             </span>
-            <span className="font-mono text-[11px] uppercase tracking-wider text-ink-subtle">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
               Box Office
             </span>
           </span>
@@ -52,28 +61,38 @@ export function Navbar() {
 
         {isAuthenticated && user ? (
           <>
-            <nav aria-label="Primary" className="hidden items-center gap-1.5 md:flex">
-              <NavLink to="/" end className={navLinkClass}>
+            <nav
+              aria-label="Primary"
+              className="hidden items-center gap-1 rounded-full border border-border bg-stone-200/60 p-1 md:flex"
+            >
+              <NavLink to="/" end className={pillNavClass}>
                 Events
               </NavLink>
-              <NavLink to="/bookings" className={navLinkClass}>
+              <NavLink to="/bookings" className={pillNavClass}>
                 My Bookings
               </NavLink>
               {isAdmin ? (
-                <NavLink to="/admin" className={navLinkClass}>
+                <NavLink to="/admin" className={pillNavClass}>
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   Admin
                 </NavLink>
               ) : null}
             </nav>
 
-            <div className="hidden items-center gap-3 md:flex">
-              <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5">
+            <div className="hidden items-center gap-2.5 md:flex">
+              <div className="flex items-center gap-2 rounded-full border border-border bg-surface py-1.5 pl-2 pr-3 shadow-2xs">
+                <span
+                  aria-hidden="true"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft font-display text-xs font-bold text-accent"
+                >
+                  {userInitial}
+                </span>
                 <span className="text-sm font-medium text-ink">{user.name}</span>
                 {isAdmin ? <Badge tone="accent">Admin</Badge> : null}
               </div>
               <Button variant="secondary" size="sm" onClick={handleLogout}>
-                Sign out
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign out</span>
               </Button>
             </div>
 
@@ -94,12 +113,12 @@ export function Navbar() {
           </>
         ) : (
           <nav aria-label="Account" className="flex items-center gap-2">
-            <NavLink to="/login" className={navLinkClass}>
+            <NavLink to="/login" className={pillNavClass}>
               Sign in
             </NavLink>
             <NavLink
               to="/register"
-              className="inline-flex min-h-10 items-center justify-center rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+              className="inline-flex min-h-10 items-center justify-center rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
             >
               Create account
             </NavLink>
@@ -116,14 +135,14 @@ export function Navbar() {
             <NavLink
               to="/"
               end
-              className={navLinkClass}
+              className={mobileNavClass}
               onClick={() => setMobileMenuOpen(false)}
             >
               Events
             </NavLink>
             <NavLink
               to="/bookings"
-              className={navLinkClass}
+              className={mobileNavClass}
               onClick={() => setMobileMenuOpen(false)}
             >
               My Bookings
@@ -131,7 +150,7 @@ export function Navbar() {
             {isAdmin ? (
               <NavLink
                 to="/admin"
-                className={navLinkClass}
+                className={mobileNavClass}
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
@@ -142,6 +161,12 @@ export function Navbar() {
 
           <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
             <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-soft font-display text-xs font-bold text-accent"
+              >
+                {userInitial}
+              </span>
               <span className="text-sm font-semibold text-ink">{user.name}</span>
               {isAdmin ? <Badge tone="accent">Admin</Badge> : null}
             </div>

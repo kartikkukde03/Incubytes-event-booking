@@ -5,19 +5,19 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-canvas: #faf7f2;
+  --color-canvas: #faf8f5;
   --color-surface: #ffffff;
-  --color-surface-muted: #f3ede2;
-  --color-border: #e4dfd5;
-  --color-border-strong: #cfc7b8;
+  --color-surface-muted: #f3efea;
+  --color-border: #e7e5e4;
+  --color-border-strong: #d6d3d1;
 
-  --color-ink: #16161a;
-  --color-ink-muted: #52525b;
-  --color-ink-subtle: #595962;
+  --color-ink: #1c1917;
+  --color-ink-muted: #57534e;
+  --color-ink-subtle: #66605b;
 
-  --color-accent: #c23e1b;
-  --color-accent-hover: #a33214;
-  --color-accent-soft: #fdf0ec;
+  --color-accent: #c2410c;
+  --color-accent-hover: #9a3412;
+  --color-accent-soft: #fff7ed;
 
   --color-success: #15803d;
   --color-success-soft: #ecfdf3;
@@ -25,6 +25,9 @@
   --color-warning-soft: #fffbeb;
   --color-danger: #b91c1c;
   --color-danger-soft: #fef2f2;
+
+  --shadow-editorial: 0 4px 20px -2px rgb(28 25 23 / 0.05), 0 1px 3px 0 rgb(28 25 23 / 0.04);
+  --shadow-editorial-hover: 0 14px 30px -6px rgb(28 25 23 / 0.11), 0 4px 10px -2px rgb(194 65 12 / 0.08);
 }
 
 @layer base {
@@ -113,32 +116,81 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgb(22 22 26 / 0.52);
+  background-color: rgb(28 25 23 / 0.58);
 }
 
-/* Perforated ticket-stub divider helper */
-.ticket-perforation {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    var(--color-border-strong) 0,
-    var(--color-border-strong) 6px,
-    transparent 6px,
-    transparent 12px
-  );
-  width: 1px;
+/* Ticket perforation notch dividers */
+.ticket-divider {
+  position: relative;
+  border-top: 2px dashed var(--color-border);
 }
 
-@media (max-width: 767px) {
-  .ticket-perforation {
-    background-image: repeating-linear-gradient(
-      to right,
-      var(--color-border-strong) 0,
-      var(--color-border-strong) 6px,
-      transparent 6px,
-      transparent 12px
-    );
-    width: 100%;
-    height: 1px;
+.ticket-divider::before,
+.ticket-divider::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  background-color: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+}
+
+.ticket-divider::before {
+  left: -31px;
+  border-left-color: transparent;
+  border-bottom-color: transparent;
+  transform: rotate(45deg);
+}
+
+.ticket-divider::after {
+  right: -31px;
+  border-right-color: transparent;
+  border-top-color: transparent;
+  transform: rotate(45deg);
+}
+
+.modal-ticket-divider {
+  position: relative;
+  border-top: 2px dashed var(--color-border);
+}
+
+.modal-ticket-divider::before,
+.modal-ticket-divider::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 18px;
+  height: 18px;
+  background-color: var(--color-surface);
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.modal-ticket-divider::before {
+  left: -30px;
+}
+
+.modal-ticket-divider::after {
+  right: -30px;
+}
+
+/* Subtle card entrance animation gated on reduced motion preference */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-card {
+    animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 
