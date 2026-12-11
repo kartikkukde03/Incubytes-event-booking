@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -14,6 +14,14 @@ def normalize_and_validate_email(value: str) -> str:
     return cleaned
 
 
+def normalize_non_blank(value: str) -> str:
+    """Trim surrounding whitespace and reject blank strings."""
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError("Value must not be blank")
+    return cleaned
+
+
 class UserCreate(BaseModel):
     """Request body schema for registering a new user."""
 
@@ -24,10 +32,7 @@ class UserCreate(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Name must not be blank")
-        return cleaned
+        return normalize_non_blank(value)
 
     @field_validator("email")
     @classmethod
@@ -65,3 +70,53 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+
+class EventCreate(BaseModel):
+    """Request body schema for creating an event."""
+
+    event_code: str = Field(..., min_length=1, max_length=50)
+    name: str = Field(..., min_length=1, max_length=200)
+    venue: str = Field(..., min_length=1, max_length=200)
+    category: str = Field(..., min_length=1, max_length=50)
+    event_datetime: datetime
+    ticket_price: float = Field(..., ge=0)
+    seats_available: int = Field(..., ge=0)
+
+    @field_validator("event_code")
+    @classmethod
+    def normalize_event_code(cls, value: str) -> str:
+        return normalize_non_blank(value).upper()
+
+    @field_validator("name", "venue")
+    @classmethod
+    def validate_text_fields(cls, value: str) -> str:
+        return normalize_non_blank(value)
+
+    @field_validator("category")
+    @classmethod
+    def normalize_category(cls, value: str) -> str:
+        return normalize_non_blank(value).lower()
+
+    @field_validator("event_datetime")
+    @classmethod
+    def ensure_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+
+class EventResponse(BaseModel):
+    """Event data returned by the API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_code: str
+    name: str
+    venue: str
+    category: str
+    event_datetime: datetime
+    ticket_price: float
+    seats_available: int
+    created_at: datetime
