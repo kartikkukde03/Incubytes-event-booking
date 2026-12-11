@@ -32,3 +32,16 @@ def test_app_startup_logs_database_connection_and_creates_tables(tmp_path, monke
     assert "users" in table_names
     assert "events" in table_names
     get_engine().dispose()
+
+
+def test_cors_allows_frontend_origin():
+    response = client.options(
+        "/health",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
