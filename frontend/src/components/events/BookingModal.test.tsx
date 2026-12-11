@@ -7,13 +7,26 @@ import { BookingModal } from "./BookingModal";
 
 const sampleEvent: EventItem = {
   id: 7,
-  event_code: "SYMPH-07",
-  name: "Autumn Chamber Symphony",
-  venue: "Philharmonic Hall",
-  category: "concert",
-  event_datetime: "2027-10-14T19:00:00Z",
-  ticket_price: 42.5,
-  seats_available: 3,
+  ticket_code: "DDJ-0032",
+  title: "Diljit Dosanjh",
+  subtitle: "Dil-Luminati India Tour",
+  category: "Concert",
+  venue_id: 1,
+  venue: {
+    id: 1,
+    name: "DY Patil Stadium",
+    city: "Mumbai",
+    venue_type: "Open-Air Stadium",
+  },
+  event_date: "2027-10-14",
+  event_time: "08:00 PM",
+  ticket_price_inr: 2000,
+  total_tickets: 120,
+  booked_tickets: 117,
+  available_tickets: 3,
+  is_featured: true,
+  banner_tag: "HEADLINER",
+  status: "ACTIVE",
   created_at: "2026-12-01T00:00:00Z",
 };
 
@@ -22,7 +35,7 @@ describe("BookingModal", () => {
     vi.restoreAllMocks();
   });
 
-  it("adjusts ticket quantity within 1..seats_available and updates total price", async () => {
+  it("caps quantity at Math.min(10, available_tickets) and updates INR totals", async () => {
     const user = userEvent.setup();
 
     render(
@@ -30,6 +43,7 @@ describe("BookingModal", () => {
         <BookingModal
           event={sampleEvent}
           token="jwt-user"
+          holderName="aman"
           onClose={vi.fn()}
           onBooked={vi.fn()}
         />
@@ -40,34 +54,55 @@ describe("BookingModal", () => {
     const incBtn = screen.getByRole("button", { name: "Increase ticket quantity" });
 
     expect(decBtn).toBeDisabled();
-    expect(screen.getByText("$42.50")).toBeInTheDocument();
+    // 1 * 2000 + 5% (100) = ₹2,100
+    expect(screen.getByText("₹2,100")).toBeInTheDocument();
 
     await user.click(incBtn);
     await user.click(incBtn);
 
     expect(screen.getByLabelText("Ticket quantity")).toHaveValue(3);
     expect(incBtn).toBeDisabled();
-    expect(screen.getByText("$127.50")).toBeInTheDocument();
+    // 3 * 2000 + 5% (300) = ₹6,300
+    expect(screen.getByText("₹6,300")).toBeInTheDocument();
   });
 
-  it("submits booking request and displays confirmation summary", async () => {
+  it("validates STAGE10 promo code via backend, submits POST /api/bookings, and renders confirmation", async () => {
     const user = userEvent.setup();
     const onBooked = vi.fn();
 
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          id: 99,
-          user_id: 1,
-          event_id: 7,
-          tickets: 2,
-          total_price: 85,
-          booked_at: "2026-12-11T10:00:00Z",
-          status: "confirmed",
-        }),
-        { status: 201, headers: { "Content-Type": "application/json" } },
-      ),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: "STAGE10",
+            discount_percent: 10,
+            max_discount_inr: 500,
+            is_active: true,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 99,
+            booking_ref: "SP-IND-4821",
+            user_id: 1,
+            event_id: 7,
+            quantity: 3,
+            unit_price_inr: 2000,
+            promo_code_applied: "STAGE10",
+            discount_inr: 500,
+            convenience_fee_inr: 300,
+            total_paid_inr: 5800,
+            status: "CONFIRMED",
+            created_at: "2026-12-11T10:00:00Z",
+            available_tickets: 0,
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        ),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     render(
@@ -75,6 +110,7 @@ describe("BookingModal", () => {
         <BookingModal
           event={sampleEvent}
           token="jwt-user"
+          holderName="aman"
           onClose={vi.fn()}
           onBooked={onBooked}
         />
@@ -82,23 +118,25 @@ describe("BookingModal", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Increase ticket quantity" }));
+    await user.click(screen.getByRole("button", { name: "Increase ticket quantity" }));
+    await user.type(screen.getByLabelText(/Promo Code/i), "stage10");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(await screen.findByText(/STAGE10 active/i)).toBeInTheDocument();
+    expect(screen.getByText("₹5,800")).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: /Confirm booking/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText(/Booking confirmed/i)).toBeInTheDocument();
-    });
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/events/7/book",
+    expect(await screen.findByText(/Booking Confirmed/i)).toBeInTheDocument();
+    expect(screen.getByText("SP-IND-4821")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/bookings",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ tickets: 2 }),
+        body: JSON.stringify({ event_id: 7, quantity: 3, promo_code: "STAGE10" }),
       }),
     );
-    expect(onBooked).toHaveBeenCalledWith(7, 2);
-    expect(screen.getByRole("link", { name: "View My Bookings" })).toHaveAttribute(
-      "href",
-      "/bookings",
-    );
+    expect(onBooked).toHaveBeenCalledWith(7, 3, 0);
   });
 
   it("displays API error inline when booking fails", async () => {
@@ -107,7 +145,7 @@ describe("BookingModal", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ detail: "Not enough seats available (1 remaining)" }), {
+        new Response(JSON.stringify({ detail: "Not enough tickets left for this event" }), {
           status: 400,
           headers: { "Content-Type": "application/json" },
         }),
@@ -127,8 +165,10 @@ describe("BookingModal", () => {
 
     await user.click(screen.getByRole("button", { name: /Confirm booking/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Not enough seats available (1 remaining)",
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Not enough tickets left for this event",
+      );
+    });
   });
 });

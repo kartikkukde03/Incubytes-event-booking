@@ -3,66 +3,42 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { EventFiltersBar, INITIAL_EVENT_FILTERS } from "./EventFiltersBar";
 
+const sampleVenues = [
+  { id: 1, name: "DY Patil Stadium", city: "Mumbai", venue_type: "Open-Air Stadium" },
+  { id: 2, name: "NCPA Tata Theatre", city: "Mumbai", venue_type: "Auditorium" },
+];
+
 describe("EventFiltersBar", () => {
-  it("submits name and venue filters and triggers category selection", async () => {
-    const user = userEvent.setup();
-    const onApply = vi.fn();
-    const onReset = vi.fn();
-
-    render(
-      <EventFiltersBar
-        filters={INITIAL_EVENT_FILTERS}
-        onApply={onApply}
-        onReset={onReset}
-        isLoading={false}
-      />,
-    );
-
-    await user.type(screen.getByLabelText("Search events"), "Jazz");
-    await user.type(screen.getByLabelText("Venue"), "Town Hall");
-    await user.click(screen.getByRole("button", { name: "Apply filters" }));
-
-    expect(onApply).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: "Jazz",
-        venue: "Town Hall",
-      }),
-    );
-
-    await user.click(screen.getByRole("button", { name: "Concert" }));
-    expect(onApply).toHaveBeenCalledWith(
-      expect.objectContaining({
-        category: "concert",
-      }),
-    );
-  });
-
-  it("toggles advanced date and price filters and validates invalid price range", async () => {
+  it("submits search query and triggers venue and category selection", async () => {
     const user = userEvent.setup();
     const onApply = vi.fn();
 
     render(
       <EventFiltersBar
         filters={INITIAL_EVENT_FILTERS}
+        venues={sampleVenues}
+        categoryCounts={{ All: 8, Concert: 4, Comedy: 1 }}
+        resultCount={8}
         onApply={onApply}
         onReset={vi.fn()}
         isLoading={false}
       />,
     );
 
-    const toggle = screen.getByRole("button", { name: /More filters/i });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-
-    await user.type(screen.getByLabelText("Min price ($)"), "100");
-    await user.type(screen.getByLabelText("Max price ($)"), "50");
-    await user.click(screen.getByRole("button", { name: "Apply filters" }));
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Minimum price cannot exceed maximum price.",
+    await user.type(screen.getByLabelText("Search events"), "Diljit");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ search: "Diljit" }),
     );
-    expect(onApply).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText("Venue"), "1");
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ venueId: "1" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: /Concert/i }));
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({ category: "Concert" }),
+    );
   });
 });

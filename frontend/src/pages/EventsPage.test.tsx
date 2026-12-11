@@ -3,30 +3,52 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
+import { BoxOfficeProvider } from "../context/BoxOfficeContext";
 import { ToastProvider } from "../context/ToastContext";
 import { EventsPage } from "./EventsPage";
+
+const sampleVenues = [
+  { id: 1, name: "DY Patil Stadium", city: "Mumbai", venue_type: "Open-Air Stadium" },
+  { id: 2, name: "NCPA Tata Theatre", city: "Mumbai", venue_type: "Auditorium" },
+];
 
 const sampleEvents = [
   {
     id: 1,
-    event_code: "JAZZ-101",
-    name: "Blue Note Late Night",
-    venue: "Town Hall",
-    category: "concert",
-    event_datetime: "2027-09-10T20:00:00Z",
-    ticket_price: 55,
-    seats_available: 24,
+    ticket_code: "DDJ-0032",
+    title: "Diljit Dosanjh",
+    subtitle: "Dil-Luminati India Tour",
+    category: "Concert",
+    venue_id: 1,
+    venue: sampleVenues[0],
+    event_date: "2027-09-10",
+    event_time: "08:00 PM",
+    ticket_price_inr: 3499,
+    total_tickets: 120,
+    booked_tickets: 84,
+    available_tickets: 36,
+    is_featured: true,
+    banner_tag: "HEADLINER",
+    status: "ACTIVE",
     created_at: "2026-12-01T00:00:00Z",
   },
   {
     id: 2,
-    event_code: "STAGE-202",
-    name: "The Glass Menagerie",
-    venue: "Lyric Theatre",
-    category: "theatre",
-    event_datetime: "2027-09-12T18:30:00Z",
-    ticket_price: 40,
-    seats_available: 0,
+    ticket_code: "MEA-019",
+    title: "Mughal-e-Azam: The Grand Musical",
+    subtitle: "Classical Stage Production",
+    category: "Theatre",
+    venue_id: 2,
+    venue: sampleVenues[1],
+    event_date: "2027-09-12",
+    event_time: "07:00 PM",
+    ticket_price_inr: 2499,
+    total_tickets: 90,
+    booked_tickets: 90,
+    available_tickets: 0,
+    is_featured: false,
+    banner_tag: "GALA REVIVAL",
+    status: "SOLD_OUT",
     created_at: "2026-12-01T00:00:00Z",
   },
 ];
@@ -36,7 +58,9 @@ function renderEventsPage() {
     <MemoryRouter>
       <AuthProvider>
         <ToastProvider>
-          <EventsPage />
+          <BoxOfficeProvider>
+            <EventsPage />
+          </BoxOfficeProvider>
         </ToastProvider>
       </AuthProvider>
     </MemoryRouter>,
@@ -51,8 +75,8 @@ describe("EventsPage", () => {
         token: "jwt-user",
         user: {
           id: 1,
-          name: "Ada",
-          email: "ada@example.com",
+          name: "Aman",
+          email: "aman@example.com",
           role: "user",
           created_at: "2026-12-01T00:00:00Z",
         },
@@ -65,173 +89,156 @@ describe("EventsPage", () => {
     localStorage.clear();
   });
 
-  it("loads and displays upcoming events from /api/events", async () => {
+  it("loads dynamic feed, featured banner, category counts, and venues from backend", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify(sampleEvents), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
+      vi.fn((url: string) => {
+        if (url.startsWith("/api/venues")) {
+          return Promise.resolve(
+            new Response(JSON.stringify(sampleVenues), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: sampleEvents,
+              category_counts: { All: 2, Concert: 1, Theatre: 1 },
+              featured_event: sampleEvents[0],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }),
     );
 
     renderEventsPage();
 
-    expect(await screen.findByRole("heading", { name: "Blue Note Late Night" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "The Glass Menagerie" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Diljit Dosanjh" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Mughal-e-Azam: The Grand Musical" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("36 tickets left")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sold out/i })).toBeDisabled();
   });
 
-  it("searches events using /api/events/search and clears filters back to /api/events", async () => {
+  it("filters events via GET /api/events query params and resets cleanly", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify(sampleEvents), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify([sampleEvents[0]]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify(sampleEvents), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
+    const fetchMock = vi.fn((url: string) => {
+      if (url.startsWith("/api/venues")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(sampleVenues), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("search=Diljit")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              events: [sampleEvents[0]],
+              category_counts: { All: 2, Concert: 1, Theatre: 1 },
+              featured_event: sampleEvents[0],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            events: sampleEvents,
+            category_counts: { All: 2, Concert: 1, Theatre: 1 },
+            featured_event: sampleEvents[0],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
       );
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderEventsPage();
-    await screen.findByRole("heading", { name: "Blue Note Late Night" });
+    await screen.findByRole("heading", { name: "Diljit Dosanjh" });
 
-    await user.type(screen.getByLabelText("Search events"), "Blue Note");
-    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+    await user.type(screen.getByLabelText("Search events"), "Diljit");
+    await user.click(screen.getByRole("button", { name: "Search" }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        "/api/events/search?name=Blue+Note",
+        "/api/events?search=Diljit&sort=date-asc",
         expect.anything(),
       );
     });
-    expect(screen.queryByRole("heading", { name: "The Glass Menagerie" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Mughal-e-Azam: The Grand Musical" }),
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "The Glass Menagerie" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Mughal-e-Azam: The Grand Musical" }),
+      ).toBeInTheDocument();
     });
   });
 
-  it("renders empty state when there are no upcoming events", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify([]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
-
-    renderEventsPage();
-
-    expect(await screen.findByRole("heading", { name: "No upcoming events found" })).toBeInTheDocument();
-  });
-
-  it("shows error banner and retries loading when the API fails", async () => {
+  it("opens BookingModal on Book click, books 3 tickets, and decrements live ticket count", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ detail: "Database unavailable" }), {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify([sampleEvents[0]]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      );
-    vi.stubGlobal("fetch", fetchMock);
-
-    renderEventsPage();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Database unavailable");
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Blue Note Late Night" })).toBeInTheDocument();
-    });
-  });
-
-  it("opens BookingModal on Book click, submits tickets, and updates seats remaining", async () => {
-    const user = userEvent.setup();
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify([sampleEvents[0]]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
+    const fetchMock = vi.fn((url: string) => {
+      if (url.startsWith("/api/venues")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(sampleVenues), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url === "/api/bookings") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: 50,
+              booking_ref: "SP-IND-9111",
+              user_id: 1,
+              event_id: 1,
+              quantity: 3,
+              unit_price_inr: 3499,
+              promo_code_applied: null,
+              discount_inr: 0,
+              convenience_fee_inr: 525,
+              total_paid_inr: 11022,
+              status: "CONFIRMED",
+              created_at: "2026-12-11T12:00:00Z",
+              available_tickets: 33,
+            }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
         new Response(
           JSON.stringify({
-            id: 50,
-            user_id: 1,
-            event_id: 1,
-            tickets: 2,
-            total_price: 110,
-            booked_at: "2026-12-11T12:00:00Z",
-            status: "confirmed",
+            events: [sampleEvents[0]],
+            category_counts: { All: 1, Concert: 1 },
+            featured_event: sampleEvents[0],
           }),
-          { status: 201, headers: { "Content-Type": "application/json" } },
+          { status: 200, headers: { "Content-Type": "application/json" } },
         ),
       );
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderEventsPage();
-    expect(await screen.findByText("24 seats left")).toBeInTheDocument();
+    expect(await screen.findByText("36 tickets left")).toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("button", { name: "Book tickets for Blue Note Late Night" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Book tickets for Diljit Dosanjh" }));
+    await user.click(screen.getByRole("button", { name: "Increase ticket quantity" }));
     await user.click(screen.getByRole("button", { name: "Increase ticket quantity" }));
     await user.click(screen.getByRole("button", { name: /Confirm booking/i }));
 
-    expect(await screen.findByText(/Booking confirmed/i)).toBeInTheDocument();
-    expect(screen.getByText("22 seats left")).toBeInTheDocument();
-  });
-
-  it("supports sorting by price and filtering to available seats only", async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify(sampleEvents), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
-
-    renderEventsPage();
-    await screen.findByRole("heading", { name: "Blue Note Late Night" });
-
-    await user.selectOptions(screen.getByLabelText("Sort:"), "price-asc");
-    const headings = screen.getAllByRole("heading", { level: 2 });
-    expect(headings[0]).toHaveTextContent("The Glass Menagerie");
-    expect(headings[1]).toHaveTextContent("Blue Note Late Night");
-
-    await user.click(screen.getByRole("button", { name: /More filters/i }));
-    await user.click(screen.getByLabelText("Available seats only"));
-    expect(screen.queryByRole("heading", { name: "The Glass Menagerie" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Booking Confirmed/i)).toBeInTheDocument();
+    expect(screen.getByText("33 tickets left")).toBeInTheDocument();
   });
 });

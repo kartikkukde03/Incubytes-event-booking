@@ -3,7 +3,7 @@ import { useRef, type MouseEvent } from "react";
 import type { EventItem } from "../../types/api";
 import {
   formatCurrency,
-  formatEventDateTime,
+  formatEventDate,
   getEventBookingState,
 } from "../../utils/formatters";
 import { Badge, type BadgeTone } from "../ui/Badge";
@@ -24,7 +24,7 @@ const availabilityBadgeTone: Record<string, BadgeTone> = {
 
 export function EventCard({ event, onBook, now }: EventCardProps) {
   const cardRef = useRef<HTMLElement>(null);
-  const dateParts = formatEventDateTime(event.event_datetime);
+  const dateParts = formatEventDate(event.event_date, event.event_time);
   const bookingState = getEventBookingState(event, now);
 
   const handleMouseMove = (e: MouseEvent<HTMLElement>) => {
@@ -46,25 +46,30 @@ export function EventCard({ event, onBook, now }: EventCardProps) {
       <div className="holo-foil" aria-hidden="true" />
 
       <div>
-        <div className="flex items-center justify-between border-b-2 border-ink bg-ink px-4 py-2.5 text-canvas">
+        <div className="flex items-center justify-between gap-2 border-b-2 border-ink bg-ink px-4 py-2.5 text-canvas">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-canvas px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
-              {event.event_code}
+              {event.ticket_code}
             </span>
             <span className="font-mono text-[10px] uppercase tracking-wider text-stone-300">
               {event.category}
             </span>
           </div>
-          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-acid">
-            LIVE PASS
+          <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-acid">
+            {event.banner_tag}
           </span>
         </div>
 
         <div className="p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="font-editorial text-3xl leading-[1.03] text-ink transition-colors group-hover:text-accent">
-              {event.name}
-            </h2>
+            <div>
+              <h2 className="font-editorial text-3xl leading-[1.03] text-ink transition-colors group-hover:text-accent">
+                {event.title}
+              </h2>
+              {event.subtitle ? (
+                <p className="mt-1 text-xs text-ink-muted">{event.subtitle}</p>
+              ) : null}
+            </div>
 
             <div
               aria-hidden="true"
@@ -82,15 +87,21 @@ export function EventCard({ event, onBook, now }: EventCardProps) {
           <dl className="mt-4 space-y-1.5 border-t border-ink/15 pt-3 font-mono text-[11px] text-ink">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-ink-muted">VENUE //</dt>
-              <dd className="truncate font-bold text-ink">{event.venue}</dd>
+              <dd className="truncate font-bold text-ink">
+                {event.venue.name}, {event.venue.city}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-ink-muted">TYPE //</dt>
+              <dd className="truncate font-medium text-ink-muted">
+                {event.venue.venue_type}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="text-ink-muted">DATE //</dt>
-              <dd className="font-semibold text-ink">{dateParts.dateLabel}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-ink-muted">DOORS //</dt>
-              <dd className="font-semibold text-ink">{dateParts.timeLabel}</dd>
+              <dd className="font-semibold text-ink">
+                {dateParts.dateLabel} • {event.event_time}
+              </dd>
             </div>
           </dl>
         </div>
@@ -100,7 +111,7 @@ export function EventCard({ event, onBook, now }: EventCardProps) {
         <div className="stub-perforation flex flex-wrap items-center justify-between gap-3 pt-4">
           <div className="space-y-1.5">
             <p className="font-display text-2xl font-extrabold tabular-nums tracking-tight text-ink">
-              {formatCurrency(event.ticket_price)}
+              {formatCurrency(event.ticket_price_inr)}
             </p>
             <div>
               <Badge tone={availabilityBadgeTone[bookingState.tone]}>
@@ -116,8 +127,8 @@ export function EventCard({ event, onBook, now }: EventCardProps) {
             onClick={() => onBook(event)}
             aria-label={
               bookingState.bookable
-                ? `Book tickets for ${event.name}`
-                : `${bookingState.reason} for ${event.name}`
+                ? `Book tickets for ${event.title}`
+                : `${bookingState.reason} for ${event.title}`
             }
           >
             <Ticket className="h-4 w-4" aria-hidden="true" />

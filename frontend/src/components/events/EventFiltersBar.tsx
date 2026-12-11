@@ -1,84 +1,42 @@
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
-import type { EventSearchParams } from "../../types/api";
+import type { VenueItem } from "../../types/api";
+import { formatCurrency } from "../../utils/formatters";
 import { Button } from "../ui/Button";
 import { InputField } from "../ui/Input";
-import { ErrorBanner } from "../ui/StatusFeedback";
 
-export type EventSortOption = "date-asc" | "price-asc" | "price-desc" | "seats-asc";
+export type EventSortOption = "date-asc" | "featured" | "price-asc" | "price-desc" | "tickets-asc";
 
 export interface EventFilterValues {
-  name: string;
-  venue: string;
+  search: string;
+  venueId: string;
   category: string;
-  startDate: string;
-  endDate: string;
-  minPrice: string;
   maxPrice: string;
+  sort: EventSortOption;
 }
 
 export const INITIAL_EVENT_FILTERS: EventFilterValues = {
-  name: "",
-  venue: "",
-  category: "",
-  startDate: "",
-  endDate: "",
-  minPrice: "",
+  search: "",
+  venueId: "",
+  category: "All",
   maxPrice: "",
+  sort: "date-asc",
 };
-
-const CATEGORY_OPTIONS = [
-  { label: "All", value: "" },
-  { label: "Concert", value: "concert" },
-  { label: "Conference", value: "conference" },
-  { label: "Sports", value: "sports" },
-  { label: "Theatre", value: "theatre" },
-];
 
 export function hasActiveEventFilters(filters: EventFilterValues): boolean {
   return Boolean(
-    filters.name.trim() ||
-      filters.venue.trim() ||
-      filters.category.trim() ||
-      filters.startDate ||
-      filters.endDate ||
-      filters.minPrice.trim() ||
-      filters.maxPrice.trim(),
+    filters.search.trim() ||
+      filters.venueId ||
+      (filters.category && filters.category !== "All") ||
+      filters.maxPrice.trim() ||
+      filters.sort !== "date-asc",
   );
-}
-
-export function toEventSearchParams(filters: EventFilterValues): EventSearchParams {
-  const params: EventSearchParams = {};
-
-  if (filters.name.trim()) params.name = filters.name.trim();
-  if (filters.venue.trim()) params.venue = filters.venue.trim();
-  if (filters.category.trim()) params.category = filters.category.trim();
-
-  if (filters.startDate) {
-    const start = new Date(`${filters.startDate}T00:00:00`);
-    if (!Number.isNaN(start.getTime())) {
-      params.start_date = start.toISOString();
-    }
-  }
-  if (filters.endDate) {
-    const end = new Date(`${filters.endDate}T23:59:59.999`);
-    if (!Number.isNaN(end.getTime())) {
-      params.end_date = end.toISOString();
-    }
-  }
-
-  if (filters.minPrice.trim() !== "") params.min_price = filters.minPrice.trim();
-  if (filters.maxPrice.trim() !== "") params.max_price = filters.maxPrice.trim();
-
-  return params;
 }
 
 interface EventFiltersBarProps {
   filters: EventFilterValues;
-  sortBy?: EventSortOption;
-  onSortChange?: (nextSort: EventSortOption) => void;
-  availableOnly?: boolean;
-  onAvailableOnlyChange?: (nextValue: boolean) => void;
+  venues: VenueItem[];
+  categoryCounts: Record<string, number>;
   resultCount?: number;
   onApply: (nextFilters: EventFilterValues) => void;
   onReset: () => void;
@@ -87,69 +45,44 @@ interface EventFiltersBarProps {
 
 export function EventFiltersBar({
   filters,
-  sortBy = "date-asc",
-  onSortChange,
-  availableOnly = false,
-  onAvailableOnlyChange,
+  venues,
+  categoryCounts,
   resultCount,
   onApply,
   onReset,
   isLoading,
 }: EventFiltersBarProps) {
   const [draft, setDraft] = useState<EventFilterValues>(filters);
-  const [showAdvanced, setShowAdvanced] = useState(
-    Boolean(filters.startDate || filters.endDate || filters.minPrice || filters.maxPrice),
-  );
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const advancedPanelId = useId();
+  const venueSelectId = useId();
   const sortSelectId = useId();
+  const priceSliderId = useId();
 
   useEffect(() => {
     setDraft(filters);
   }, [filters]);
 
-  const validateAndApply = (candidate: EventFilterValues) => {
-    setValidationError(null);
-
-    if (candidate.minPrice.trim() !== "" && candidate.maxPrice.trim() !== "") {
-      const min = Number(candidate.minPrice);
-      const max = Number(candidate.maxPrice);
-      if (!Number.isNaN(min) && !Number.isNaN(max) && min > max) {
-        setValidationError("Minimum price cannot exceed maximum price.");
-        return;
-      }
-    }
-
-    if (candidate.startDate && candidate.endDate && candidate.startDate > candidate.endDate) {
-      setValidationError("Start date cannot be after end date.");
-      return;
-    }
-
-    onApply(candidate);
-  };
-
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    validateAndApply(draft);
+    onApply(draft);
   };
 
-  const handleCategoryClick = (categoryValue: string) => {
-    const nextDraft = { ...draft, category: categoryValue };
-    setDraft(nextDraft);
-    validateAndApply(nextDraft);
+  const handleImmediateUpdate = (patch: Partial<EventFilterValues>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    onApply(next);
   };
 
   const handleReset = () => {
-    setValidationError(null);
     setDraft(INITIAL_EVENT_FILTERS);
     onReset();
   };
 
-  const active =
-    hasActiveEventFilters(filters) ||
-    hasActiveEventFilters(draft) ||
-    availableOnly ||
-    sortBy !== "date-asc";
+  const categories = Object.keys(categoryCounts).length > 0
+    ? Object.keys(categoryCounts)
+    : ["All"];
+
+  const active = hasActiveEventFilters(filters) || hasActiveEventFilters(draft);
+  const sliderVal = draft.maxPrice.trim() ? Number(draft.maxPrice) : 5000;
 
   return (
     <div className="border-2 border-ink bg-surface p-5 zine-shadow sm:p-6">
@@ -163,155 +96,47 @@ export function EventFiltersBar({
           <div className="md:col-span-5">
             <InputField
               label="Search events"
-              name="name"
+              name="search"
               type="search"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="Jazz, summit, theatre..."
-              value={draft.name}
-              onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
+              placeholder="Title, ticket code (DDJ-0032), city..."
+              value={draft.search}
+              onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
             />
           </div>
 
-          <div className="md:col-span-4">
-            <InputField
-              label="Venue"
-              name="venue"
-              type="text"
-              placeholder="Any venue"
-              value={draft.venue}
-              onChange={(e) => setDraft((prev) => ({ ...prev, venue: e.target.value }))}
-            />
+          <div className="flex flex-col gap-1.5 md:col-span-4">
+            <label
+              htmlFor={venueSelectId}
+              className="font-mono text-xs font-bold uppercase tracking-wider text-ink"
+            >
+              Venue
+            </label>
+            <select
+              id={venueSelectId}
+              name="venueId"
+              value={draft.venueId}
+              onChange={(e) => handleImmediateUpdate({ venueId: e.target.value })}
+              className="min-h-11 w-full border-2 border-ink bg-surface px-3 py-2 font-mono text-xs font-bold text-ink cursor-pointer"
+            >
+              <option value="">All venues</option>
+              {venues.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name} ({v.city})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 md:col-span-3 md:justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              aria-expanded={showAdvanced}
-              aria-controls={advancedPanelId}
-              onClick={() => setShowAdvanced((prev) => !prev)}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>More filters</span>
-            </Button>
-
             <Button type="submit" size="md" disabled={isLoading}>
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span>Apply filters</span>
+              <span>Search</span>
             </Button>
-          </div>
-        </div>
-
-        {showAdvanced ? (
-          <div
-            id={advancedPanelId}
-            className="grid gap-4 border-2 border-ink bg-surface-muted p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
-          >
-            <InputField
-              label="From date"
-              name="startDate"
-              type="date"
-              value={draft.startDate}
-              onChange={(e) => setDraft((prev) => ({ ...prev, startDate: e.target.value }))}
-            />
-            <InputField
-              label="To date"
-              name="endDate"
-              type="date"
-              value={draft.endDate}
-              onChange={(e) => setDraft((prev) => ({ ...prev, endDate: e.target.value }))}
-            />
-            <InputField
-              label="Min price ($)"
-              name="minPrice"
-              type="number"
-              min={0}
-              step="0.01"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={draft.minPrice}
-              onChange={(e) => setDraft((prev) => ({ ...prev, minPrice: e.target.value }))}
-            />
-            <InputField
-              label="Max price ($)"
-              name="maxPrice"
-              type="number"
-              min={0}
-              step="0.01"
-              inputMode="decimal"
-              placeholder="500.00"
-              value={draft.maxPrice}
-              onChange={(e) => setDraft((prev) => ({ ...prev, maxPrice: e.target.value }))}
-            />
-            {onAvailableOnlyChange ? (
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 border-2 border-ink bg-surface px-3.5 py-2 font-mono text-xs font-bold uppercase text-ink select-none">
-                <input
-                  type="checkbox"
-                  checked={availableOnly}
-                  onChange={(e) => onAvailableOnlyChange(e.target.checked)}
-                  className="h-4 w-4 accent-accent cursor-pointer"
-                />
-                <span>Available seats only</span>
-              </label>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="flex flex-col gap-3 border-t-2 border-ink/15 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div role="group" aria-label="Event category" className="flex flex-wrap items-center gap-2">
-            {CATEGORY_OPTIONS.map((option) => {
-              const selected = draft.category === option.value;
-              return (
-                <button
-                  key={option.label}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => handleCategoryClick(option.value)}
-                  className={`min-h-9 border-2 border-ink px-3.5 py-1.5 font-mono text-xs font-bold uppercase transition-all cursor-pointer ${
-                    selected
-                      ? "bg-ink text-canvas zine-shadow-sm"
-                      : "bg-surface text-ink hover:bg-acid"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {typeof resultCount === "number" ? (
-              <span className="font-mono text-xs font-bold uppercase text-ink-muted">
-                {resultCount} {resultCount === 1 ? "event" : "events"}
-              </span>
-            ) : null}
-
-            {onSortChange ? (
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor={sortSelectId}
-                  className="font-mono text-xs font-bold uppercase text-ink-muted"
-                >
-                  Sort:
-                </label>
-                <select
-                  id={sortSelectId}
-                  value={sortBy}
-                  onChange={(e) => onSortChange(e.target.value as EventSortOption)}
-                  className="border-2 border-ink bg-surface px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink cursor-pointer"
-                >
-                  <option value="date-asc">Date: Soonest</option>
-                  <option value="price-asc">Price: Low to High</option>
-                  <option value="price-desc">Price: High to Low</option>
-                  <option value="seats-asc">Fewest Seats Left</option>
-                </select>
-              </div>
-            ) : null}
 
             {active ? (
-              <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
+              <Button type="button" variant="secondary" size="md" onClick={handleReset}>
                 <X className="h-4 w-4" aria-hidden="true" />
                 <span>Clear filters</span>
               </Button>
@@ -319,7 +144,92 @@ export function EventFiltersBar({
           </div>
         </div>
 
-        {validationError ? <ErrorBanner message={validationError} /> : null}
+        <div className="flex flex-col gap-4 border-t-2 border-ink/15 pt-4 lg:flex-row lg:items-center lg:justify-between">
+          <div role="group" aria-label="Event category" className="flex flex-wrap items-center gap-2">
+            {categories.map((cat) => {
+              const selected = draft.category === cat;
+              const count = categoryCounts[cat] ?? 0;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handleImmediateUpdate({ category: cat })}
+                  className={`inline-flex min-h-9 items-center gap-2 border-2 border-ink px-3.5 py-1.5 font-mono text-xs font-bold uppercase transition-all cursor-pointer ${
+                    selected
+                      ? "bg-ink text-canvas zine-shadow-sm"
+                      : "bg-surface text-ink hover:bg-acid"
+                  }`}
+                >
+                  <span>{cat}</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[10px] ${
+                      selected ? "bg-accent text-white" : "bg-surface-muted text-ink"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2.5 border-2 border-ink bg-surface-muted px-3 py-1.5">
+              <label
+                htmlFor={priceSliderId}
+                className="font-mono text-[10px] font-bold uppercase text-ink"
+              >
+                MAX:
+              </label>
+              <input
+                id={priceSliderId}
+                type="range"
+                min={500}
+                max={5000}
+                step={250}
+                value={Number.isNaN(sliderVal) ? 5000 : sliderVal}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  handleImmediateUpdate({ maxPrice: val === "5000" ? "" : val });
+                }}
+                className="w-24 accent-accent cursor-pointer sm:w-28"
+              />
+              <span className="font-mono text-xs font-bold text-accent">
+                {draft.maxPrice ? formatCurrency(Number(draft.maxPrice)) : "All ₹"}
+              </span>
+            </div>
+
+            {typeof resultCount === "number" ? (
+              <span className="font-mono text-xs font-bold uppercase text-ink-muted">
+                {resultCount} {resultCount === 1 ? "event" : "events"}
+              </span>
+            ) : null}
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor={sortSelectId}
+                className="font-mono text-xs font-bold uppercase text-ink-muted"
+              >
+                Sort:
+              </label>
+              <select
+                id={sortSelectId}
+                value={draft.sort}
+                onChange={(e) =>
+                  handleImmediateUpdate({ sort: e.target.value as EventSortOption })
+                }
+                className="border-2 border-ink bg-surface px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink cursor-pointer"
+              >
+                <option value="date-asc">Date: Soonest</option>
+                <option value="featured">Featured First</option>
+                <option value="price-asc">Price: Low to High</option>
+                <option value="price-desc">Price: High to Low</option>
+                <option value="tickets-asc">Fewest Tickets Left</option>
+              </select>
+            </div>
+          </div>
+        </div>
       </form>
     </div>
   );

@@ -6,31 +6,50 @@ import { EventCard } from "./EventCard";
 
 const upcomingEvent: EventItem = {
   id: 1,
-  event_code: "CONF-2027",
-  name: "Systems Architecture Summit",
-  venue: "Civic Opera House",
-  category: "conference",
-  event_datetime: "2027-08-15T14:00:00Z",
-  ticket_price: 79.5,
-  seats_available: 18,
+  ticket_code: "DDJ-0032",
+  title: "Diljit Dosanjh",
+  subtitle: "Dil-Luminati India Tour",
+  category: "Concert",
+  venue_id: 1,
+  venue: {
+    id: 1,
+    name: "DY Patil Stadium",
+    city: "Mumbai",
+    venue_type: "Open-Air Stadium",
+  },
+  event_date: "2027-08-15",
+  event_time: "08:00 PM",
+  ticket_price_inr: 3499,
+  total_tickets: 120,
+  booked_tickets: 84,
+  available_tickets: 36,
+  is_featured: true,
+  banner_tag: "HEADLINER",
+  status: "ACTIVE",
   created_at: "2026-12-01T00:00:00Z",
 };
 
 describe("EventCard", () => {
-  it("renders event code, title, venue, category, formatted price, and triggers onBook", async () => {
+  it("renders ticket code, title, venue, INR price, availability, and triggers onBook", async () => {
     const user = userEvent.setup();
     const onBook = vi.fn();
 
-    render(<EventCard event={upcomingEvent} onBook={onBook} now={new Date("2027-08-01T00:00:00Z")} />);
+    render(
+      <EventCard
+        event={upcomingEvent}
+        onBook={onBook}
+        now={new Date(2027, 7, 1)}
+      />,
+    );
 
-    expect(screen.getByText("CONF-2027")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Systems Architecture Summit" })).toBeInTheDocument();
-    expect(screen.getByText("Civic Opera House")).toBeInTheDocument();
-    expect(screen.getByText("conference")).toBeInTheDocument();
-    expect(screen.getByText("$79.50")).toBeInTheDocument();
-    expect(screen.getByText("18 seats left")).toBeInTheDocument();
+    expect(screen.getByText("DDJ-0032")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Diljit Dosanjh" })).toBeInTheDocument();
+    expect(screen.getByText("DY Patil Stadium, Mumbai")).toBeInTheDocument();
+    expect(screen.getByText("Concert")).toBeInTheDocument();
+    expect(screen.getByText("₹3,499")).toBeInTheDocument();
+    expect(screen.getByText("36 tickets left")).toBeInTheDocument();
 
-    const bookBtn = screen.getByRole("button", { name: /Book tickets for Systems Architecture Summit/i });
+    const bookBtn = screen.getByRole("button", { name: "Book tickets for Diljit Dosanjh" });
     expect(bookBtn).toBeEnabled();
     await user.click(bookBtn);
     expect(onBook).toHaveBeenCalledWith(upcomingEvent);
@@ -39,26 +58,24 @@ describe("EventCard", () => {
   it("disables booking button when event is sold out", () => {
     render(
       <EventCard
-        event={{ ...upcomingEvent, seats_available: 0 }}
+        event={{ ...upcomingEvent, available_tickets: 0, status: "SOLD_OUT" }}
         onBook={vi.fn()}
-        now={new Date("2027-08-01T00:00:00Z")}
+        now={new Date(2027, 7, 1)}
       />,
     );
 
-    const btn = screen.getByRole("button", { name: /Sold out/i });
-    expect(btn).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Sold out/i })).toBeDisabled();
   });
 
-  it("disables booking button when event has already started", () => {
+  it("disables booking button when event date has passed", () => {
     render(
       <EventCard
         event={upcomingEvent}
         onBook={vi.fn()}
-        now={new Date("2027-08-15T15:00:00Z")}
+        now={new Date(2027, 7, 16)}
       />,
     );
 
-    const btn = screen.getByRole("button", { name: /Event started/i });
-    expect(btn).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Event ended/i })).toBeDisabled();
   });
 });
