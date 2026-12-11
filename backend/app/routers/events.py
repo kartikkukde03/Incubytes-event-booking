@@ -1,9 +1,11 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import require_admin
+from app.dependencies import get_current_user, require_admin
 from app.models import Event, User
 from app.schemas import EventCreate, EventResponse
 
@@ -36,3 +38,21 @@ def create_event(
     db.commit()
     db.refresh(event)
     return event
+
+
+@router.get("", response_model=list[EventResponse])
+def list_upcoming_events(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+) -> list[Event]:
+    """Return all upcoming events ordered soonest-first (protected)."""
+    now = datetime.now(timezone.utc)
+    return list(
+        db.execute(
+            select(Event)
+            .where(Event.event_datetime > now)
+            .order_by(Event.event_datetime.asc())
+        )
+        .scalars()
+        .all()
+    )

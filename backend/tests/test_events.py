@@ -26,6 +26,32 @@ def _future_iso(days: int = 7) -> str:
     return (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
 
 
+def _seed_event(
+    db_session: Session,
+    *,
+    event_code: str,
+    name: str,
+    venue: str = "Main Hall",
+    category: str = "conference",
+    days_offset: int = 7,
+    ticket_price: float = 500.0,
+    seats_available: int = 100,
+) -> Event:
+    event = Event(
+        event_code=event_code,
+        name=name,
+        venue=venue,
+        category=category,
+        event_datetime=datetime.now(timezone.utc) + timedelta(days=days_offset),
+        ticket_price=ticket_price,
+        seats_available=seats_available,
+    )
+    db_session.add(event)
+    db_session.commit()
+    db_session.refresh(event)
+    return event
+
+
 def test_create_event_as_admin_succeeds(client, db_session: Session):
     admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
     payload = {
@@ -145,3 +171,45 @@ def test_create_event_rejects_missing_required_fields(client, db_session: Sessio
     )
 
     assert response.status_code == 422
+
+
+def test_list_upcoming_events_returns_only_future_events_ordered(
+    client,
+    db_session: Session,
+):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    _seed_event(db_session, event_code="EVT-PAST", name="Past Expo", days_offset=-2)
+    _seed_event(db_session, event_code="EVT-LATER", name="Later Concert", days_offset=10)
+    _seed_event(db_session, event_code="EVT-SOON", name="Soon Conference", days_offset=2)
+
+    response = client.get("/api/events", headers=user_headers)
+
+    assert response.status_code == 200
+    events = response.json()
+    assert [e["event_code"] for e in events] == ["EVT-SOON", "EVT-LATER"]
+
+
+def test_list_events_requires_authentication(client):
+    response = client.get("/api/events")
+
+    assert response.status_code == 401
+
+
+def test_list_events_returns_empty_list_when_none_upcoming(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    _seed_event(db_session, event_code="EVT-OLD", name="Old Show", days_offset=-1)
+
+    response = client.get("/api/events", headers=user_headers)
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_events_accessible_by_admin(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    _seed_event(db_session, event_code="EVT-UP", name="Upcoming Play", days_offset=3)
+
+    response = client.get("/api/events", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert [e["event_code"] for e in response.json()] == ["EVT-UP"]
