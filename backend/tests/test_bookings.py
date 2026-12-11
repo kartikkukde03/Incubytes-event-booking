@@ -1,9 +1,9 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Booking, Event, User
+from app.models import Booking, Event, PromoCode, User, Venue
 from app.security import create_access_token, hash_password
 
 
@@ -13,7 +13,7 @@ def _create_user_with_headers(
     role: str = "user",
 ) -> tuple[User, dict[str, str]]:
     user = User(
-        name="Test User",
+        name="Aman Sharma",
         email=email,
         hashed_password=hash_password("strongpassword123"),
         role=role,
@@ -28,20 +28,36 @@ def _create_user_with_headers(
 def _seed_event(
     db_session: Session,
     *,
-    event_code: str = "EVT-BK1",
-    name: str = "Live Concert",
-    days_offset: int = 5,
-    ticket_price: float = 450.0,
-    seats_available: int = 10,
+    ticket_code: str = "DDJ-0032",
+    title: str = "Diljit Dosanjh",
+    days_offset: int = 7,
+    ticket_price_inr: int = 3499,
+    total_tickets: int = 10,
+    booked_tickets: int = 0,
+    status: str = "ACTIVE",
 ) -> Event:
+    venue = db_session.execute(
+        select(Venue).where(Venue.name == "DY Patil Stadium")
+    ).scalar_one_or_none()
+    if venue is None:
+        venue = Venue(name="DY Patil Stadium", city="Mumbai", venue_type="Open-Air Stadium")
+        db_session.add(venue)
+        db_session.flush()
+
     event = Event(
-        event_code=event_code,
-        name=name,
-        venue="City Arena",
-        category="concert",
-        event_datetime=datetime.now(timezone.utc) + timedelta(days=days_offset),
-        ticket_price=ticket_price,
-        seats_available=seats_available,
+        ticket_code=ticket_code,
+        title=title,
+        subtitle="India Tour",
+        category="Concert",
+        venue_id=venue.id,
+        event_date=date.today() + timedelta(days=days_offset),
+        event_time="08:00 PM",
+        ticket_price_inr=ticket_price_inr,
+        total_tickets=total_tickets,
+        booked_tickets=booked_tickets,
+        is_featured=True,
+        banner_tag="HEADLINER",
+        status=status,
     )
     db_session.add(event)
     db_session.commit()
@@ -49,316 +65,184 @@ def _seed_event(
     return event
 
 
-def test_book_tickets_success_decrements_seats_and_stores_booking(
+def _seed_promo(
+    db_session: Session,
+    *,
+    code: str = "STAGE10",
+    discount_percent: int = 10,
+    max_discount_inr: int = 500,
+    is_active: bool = True,
+) -> PromoCode:
+    promo = PromoCode(
+        code=code,
+        discount_percent=discount_percent,
+        max_discount_inr=max_discount_inr,
+        is_active=is_active,
+    )
+    db_session.add(promo)
+    db_session.commit()
+    db_session.refresh(promo)
+    return promo
+
+
+def test_validate_promo_code_endpoint(client, db_session: Session):
+    _, headers = _create_user_with_headers(db_session)
+    _seed_promo(db_session, code="STAGE10", discount_percent=10, max_discount_inr=500)
+    _seed_promo(db_session, code="OLD50", discount_percent=50, max_discount_inr=1000, is_active=False)
+
+    res = client.get("/api/promo-codes/stage10", headers=headers)
+    assert res.status_code == 200
+    assert res.json() == {
+        "code": "STAGE10",
+        "discount_percent": 10,
+        "max_discount_inr": 500,
+        "is_active": True,
+    }
+
+    assert client.get("/api/promo-codes/OLD50", headers=headers).status_code == 404
+    assert client.get("/api/promo-codes/MISSING", headers=headers).status_code == 404
+
+
+def test_book_tickets_with_promo_and_convenience_fee_calculates_inr_totals(
     client,
     db_session: Session,
 ):
     user, headers = _create_user_with_headers(db_session)
-    event = _seed_event(db_session, ticket_price=450.0, seats_available=10)
+    event = _seed_event(db_session, ticket_price_inr=2000, total_tickets=10, booked_tickets=0)
+    _seed_promo(db_session, code="STAGE10", discount_percent=10, max_discount_inr=500)
 
+    # 3 * 2000 = 6000 subtotal; 10% = 600 capped at max 500 discount; 5% fee = 300; total = 5800
     response = client.post(
-        f"/api/events/{event.id}/book",
-        json={"tickets": 3},
+        "/api/bookings",
+        json={"event_id": event.id, "quantity": 3, "promo_code": "stage10"},
         headers=headers,
     )
 
     assert response.status_code == 201
     data = response.json()
-    assert isinstance(data["id"], int)
+    assert data["booking_ref"].startswith("SP-IND-")
     assert data["user_id"] == user.id
     assert data["event_id"] == event.id
-    assert data["tickets"] == 3
-    assert data["total_price"] == 1350.0
-    assert data["status"] == "confirmed"
-    assert "booked_at" in data
+    assert data["quantity"] == 3
+    assert data["unit_price_inr"] == 2000
+    assert data["promo_code_applied"] == "STAGE10"
+    assert data["discount_inr"] == 500
+    assert data["convenience_fee_inr"] == 300
+    assert data["total_paid_inr"] == 5800
+    assert data["available_tickets"] == 7
+    assert data["status"] == "CONFIRMED"
 
     db_session.refresh(event)
-    assert event.seats_available == 7
-
-    booking = db_session.execute(
-        select(Booking).where(Booking.id == data["id"])
-    ).scalar_one_or_none()
-    assert booking is not None
-    assert booking.total_price == 1350.0
-    assert booking.status == "confirmed"
+    assert event.booked_tickets == 3
+    assert event.available_tickets == 7
 
 
-def test_book_tickets_preserves_price_snapshot_if_event_price_changes_later(
+def test_book_tickets_marks_sold_out_when_last_ticket_booked_and_blocks_oversell(
     client,
     db_session: Session,
 ):
-    _user, headers = _create_user_with_headers(db_session)
-    event = _seed_event(db_session, event_code="EVT-SNAP", ticket_price=500.0, seats_available=10)
+    _, headers = _create_user_with_headers(db_session)
+    event = _seed_event(db_session, ticket_price_inr=1000, total_tickets=5, booked_tickets=2)
 
-    response = client.post(
-        f"/api/events/{event.id}/book",
-        json={"tickets": 2},
+    # Exceeds remaining 3 tickets
+    over = client.post(
+        "/api/bookings",
+        json={"event_id": event.id, "quantity": 4},
         headers=headers,
     )
-    assert response.status_code == 201
-    booking_id = response.json()["id"]
+    assert over.status_code == 400
+    assert "not enough tickets" in over.json()["detail"].lower()
 
-    # Admin raises ticket price after booking was made
-    event.ticket_price = 900.0
-    db_session.commit()
-
-    booking = db_session.execute(
-        select(Booking).where(Booking.id == booking_id)
-    ).scalar_one()
-    assert booking.total_price == 1000.0
-
-
-def test_book_tickets_requires_authentication(client, db_session: Session):
-    event = _seed_event(db_session, event_code="EVT-AUTH")
-
-    response = client.post(
-        f"/api/events/{event.id}/book",
-        json={"tickets": 2},
-    )
-
-    assert response.status_code == 401
-
-
-def test_book_tickets_nonexistent_event_returns_404(client, db_session: Session):
-    _user, headers = _create_user_with_headers(db_session)
-
-    response = client.post(
-        "/api/events/99999/book",
-        json={"tickets": 2},
+    # Book exact remaining 3 tickets
+    ok = client.post(
+        "/api/bookings",
+        json={"event_id": event.id, "quantity": 3},
         headers=headers,
     )
+    assert ok.status_code == 201
+    assert ok.json()["available_tickets"] == 0
 
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Event not found"
-
-
-def test_book_tickets_rejects_past_event_without_changing_seats(
-    client,
-    db_session: Session,
-):
-    _user, headers = _create_user_with_headers(db_session)
-    past_event = _seed_event(
-        db_session,
-        event_code="EVT-PAST",
-        days_offset=-1,
-        seats_available=20,
-    )
-
-    response = client.post(
-        f"/api/events/{past_event.id}/book",
-        json={"tickets": 2},
-        headers=headers,
-    )
-
-    assert response.status_code == 400
-    assert "past" in response.json()["detail"].lower()
-    db_session.refresh(past_event)
-    assert past_event.seats_available == 20
-
-
-def test_book_tickets_rejects_more_than_available_seats_without_changing_seats(
-    client,
-    db_session: Session,
-):
-    _user, headers = _create_user_with_headers(db_session)
-    event = _seed_event(db_session, event_code="EVT-FULL", seats_available=3)
-
-    response = client.post(
-        f"/api/events/{event.id}/book",
-        json={"tickets": 4},
-        headers=headers,
-    )
-
-    assert response.status_code == 400
-    assert "seats" in response.json()["detail"].lower()
     db_session.refresh(event)
-    assert event.seats_available == 3
+    assert event.booked_tickets == 5
+    assert event.status == "SOLD_OUT"
 
 
-def test_book_tickets_rejects_invalid_ticket_counts_without_changing_seats(
+def test_book_tickets_enforces_1_to_10_quantity_and_rejects_past_or_invalid_promo(
     client,
     db_session: Session,
 ):
-    _user, headers = _create_user_with_headers(db_session)
-    event = _seed_event(db_session, event_code="EVT-INV", seats_available=10)
+    _, headers = _create_user_with_headers(db_session)
+    future_event = _seed_event(db_session, ticket_code="FUT-1", total_tickets=50)
+    past_event = _seed_event(db_session, ticket_code="PST-1", days_offset=-1, total_tickets=50)
 
-    for invalid_value in (0, -2, 1.5, 2.0, True):
-        response = client.post(
-            f"/api/events/{event.id}/book",
-            json={"tickets": invalid_value},
+    for bad_qty in (0, -1, 11, 1.5, True):
+        res = client.post(
+            "/api/bookings",
+            json={"event_id": future_event.id, "quantity": bad_qty},
             headers=headers,
         )
-        assert response.status_code == 422
+        assert res.status_code == 422
 
-    db_session.refresh(event)
-    assert event.seats_available == 10
+    past_res = client.post(
+        "/api/bookings",
+        json={"event_id": past_event.id, "quantity": 2},
+        headers=headers,
+    )
+    assert past_res.status_code == 400
+
+    bad_promo = client.post(
+        "/api/bookings",
+        json={"event_id": future_event.id, "quantity": 2, "promo_code": "FAKE99"},
+        headers=headers,
+    )
+    assert bad_promo.status_code == 400
 
 
-# --- GET /api/bookings/me ---
-
-
-def test_my_bookings_returns_only_current_users_bookings_with_event_details(
+def test_my_bookings_and_cancel_booking_restores_tickets_and_status(
     client,
     db_session: Session,
 ):
     _alice, alice_headers = _create_user_with_headers(db_session, email="alice@example.com")
     _bob, bob_headers = _create_user_with_headers(db_session, email="bob@example.com")
+    event = _seed_event(db_session, ticket_price_inr=1000, total_tickets=4, booked_tickets=0)
 
-    event_one = _seed_event(db_session, event_code="EVT-M1", name="Tech Conf", ticket_price=300.0)
-    event_two = _seed_event(db_session, event_code="EVT-M2", name="Jazz Night", ticket_price=700.0)
-
-    first = client.post(f"/api/events/{event_one.id}/book", json={"tickets": 2}, headers=alice_headers)
-    second = client.post(f"/api/events/{event_two.id}/book", json={"tickets": 1}, headers=alice_headers)
-    bob_booking = client.post(f"/api/events/{event_one.id}/book", json={"tickets": 3}, headers=bob_headers)
-    assert first.status_code == 201
-    assert second.status_code == 201
-    assert bob_booking.status_code == 201
-
-    response = client.get("/api/bookings/me", headers=alice_headers)
-
-    assert response.status_code == 200
-    bookings = response.json()
-    assert len(bookings) == 2
-    # Ordered newest-first
-    assert [b["id"] for b in bookings] == [second.json()["id"], first.json()["id"]]
-    assert bookings[0]["total_price"] == 700.0
-    assert bookings[0]["event"]["event_code"] == "EVT-M2"
-    assert bookings[0]["event"]["name"] == "Jazz Night"
-    assert bookings[1]["event"]["event_code"] == "EVT-M1"
-
-
-def test_my_bookings_returns_empty_list_when_user_has_none(client, db_session: Session):
-    _user, headers = _create_user_with_headers(db_session, email="empty@example.com")
-
-    response = client.get("/api/bookings/me", headers=headers)
-
-    assert response.status_code == 200
-    assert response.json() == []
-
-
-def test_my_bookings_requires_authentication(client):
-    response = client.get("/api/bookings/me")
-
-    assert response.status_code == 401
-
-
-# --- POST /api/bookings/{id}/cancel ---
-
-
-def test_cancel_booking_success_marks_cancelled_and_restores_seats(
-    client,
-    db_session: Session,
-):
-    _user, headers = _create_user_with_headers(db_session)
-    event = _seed_event(db_session, event_code="EVT-C1", seats_available=10)
-
-    book_res = client.post(f"/api/events/{event.id}/book", json={"tickets": 3}, headers=headers)
+    book_res = client.post(
+        "/api/bookings",
+        json={"event_id": event.id, "quantity": 4},
+        headers=alice_headers,
+    )
     assert book_res.status_code == 201
     booking_id = book_res.json()["id"]
 
-    cancel_res = client.post(f"/api/bookings/{booking_id}/cancel", headers=headers)
+    db_session.refresh(event)
+    assert event.status == "SOLD_OUT"
+    assert event.available_tickets == 0
 
+    # My bookings includes nested event and venue
+    me_res = client.get("/api/bookings/me", headers=alice_headers)
+    assert me_res.status_code == 200
+    me_list = me_res.json()
+    assert len(me_list) == 1
+    assert me_list[0]["event"]["ticket_code"] == "DDJ-0032"
+    assert me_list[0]["event"]["venue"]["city"] == "Mumbai"
+
+    # Bob cannot cancel Alice's booking
+    assert client.patch(f"/api/bookings/{booking_id}/cancel", headers=bob_headers).status_code == 403
+
+    # Alice cancels -> restores 4 tickets and reactivates SOLD_OUT -> ACTIVE
+    cancel_res = client.patch(f"/api/bookings/{booking_id}/cancel", headers=alice_headers)
     assert cancel_res.status_code == 200
-    assert cancel_res.json()["status"] == "cancelled"
+    assert cancel_res.json()["status"] == "CANCELLED"
+    assert cancel_res.json()["available_tickets"] == 4
 
     db_session.refresh(event)
-    assert event.seats_available == 10
+    assert event.booked_tickets == 0
+    assert event.status == "ACTIVE"
 
-    booking = db_session.execute(
-        select(Booking).where(Booking.id == booking_id)
-    ).scalar_one()
-    assert booking.status == "cancelled"
-
-
-def test_cancel_booking_requires_authentication(client):
-    response = client.post("/api/bookings/1/cancel")
-
-    assert response.status_code == 401
-
-
-def test_cancel_booking_nonexistent_returns_404(client, db_session: Session):
-    _user, headers = _create_user_with_headers(db_session)
-
-    response = client.post("/api/bookings/99999/cancel", headers=headers)
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Booking not found"
-
-
-def test_cancel_booking_forbidden_for_other_user_even_admin(
-    client,
-    db_session: Session,
-):
-    _alice, alice_headers = _create_user_with_headers(db_session, email="alice@example.com")
-    _bob, bob_headers = _create_user_with_headers(db_session, email="bob@example.com")
-    _admin, admin_headers = _create_user_with_headers(
-        db_session,
-        email="admin@example.com",
-        role="admin",
+    # Double cancel rejected
+    assert (
+        client.patch(f"/api/bookings/{booking_id}/cancel", headers=alice_headers).status_code == 400
     )
-    event = _seed_event(db_session, event_code="EVT-C2", seats_available=10)
 
-    book_res = client.post(
-        f"/api/events/{event.id}/book",
-        json={"tickets": 3},
-        headers=alice_headers,
-    )
-    booking_id = book_res.json()["id"]
-
-    bob_res = client.post(f"/api/bookings/{booking_id}/cancel", headers=bob_headers)
-    admin_res = client.post(f"/api/bookings/{booking_id}/cancel", headers=admin_headers)
-
-    assert bob_res.status_code == 403
-    assert admin_res.status_code == 403
-    db_session.refresh(event)
-    assert event.seats_available == 7
-
-
-def test_cancel_booking_twice_is_rejected_without_double_restoring_seats(
-    client,
-    db_session: Session,
-):
-    _user, headers = _create_user_with_headers(db_session)
-    event = _seed_event(db_session, event_code="EVT-C3", seats_available=10)
-
-    book_res = client.post(f"/api/events/{event.id}/book", json={"tickets": 3}, headers=headers)
-    booking_id = book_res.json()["id"]
-
-    first_cancel = client.post(f"/api/bookings/{booking_id}/cancel", headers=headers)
-    assert first_cancel.status_code == 200
-
-    second_cancel = client.post(f"/api/bookings/{booking_id}/cancel", headers=headers)
-    assert second_cancel.status_code == 400
-    assert "already cancelled" in second_cancel.json()["detail"].lower()
-
-    db_session.refresh(event)
-    assert event.seats_available == 10
-
-
-def test_cancel_booking_after_event_started_is_rejected(client, db_session: Session):
-    user, headers = _create_user_with_headers(db_session)
-    past_event = _seed_event(
-        db_session,
-        event_code="EVT-C4",
-        days_offset=-1,
-        seats_available=5,
-    )
-    booking = Booking(
-        user_id=user.id,
-        event_id=past_event.id,
-        tickets=2,
-        total_price=900.0,
-        status="confirmed",
-    )
-    db_session.add(booking)
-    db_session.commit()
-    db_session.refresh(booking)
-
-    response = client.post(f"/api/bookings/{booking.id}/cancel", headers=headers)
-
-    assert response.status_code == 400
-    assert "started" in response.json()["detail"].lower()
-    db_session.refresh(booking)
-    db_session.refresh(past_event)
-    assert booking.status == "confirmed"
-    assert past_event.seats_available == 5
+    booking = db_session.execute(select(Booking).where(Booking.id == booking_id)).scalar_one()
+    assert booking.status == "CANCELLED"

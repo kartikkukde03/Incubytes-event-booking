@@ -1,15 +1,140 @@
-from datetime import datetime, timezone
+from collections import Counter
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import case, func, or_, select, update
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin
-from app.models import Booking, Event, User
-from app.schemas import AddSeatsRequest, EventCreate, EventResponse, ensure_utc
+from app.models import Booking, Event, User, Venue
+from app.schemas import (
+    AddSeatsRequest,
+    EventCreate,
+    EventResponse,
+    EventsFeedResponse,
+)
 
 router = APIRouter(prefix="/api/events", tags=["events"])
+
+
+def _get_event_or_404(db: Session, event_id: int) -> Event:
+    event = (
+        db.execute(
+            select(Event)
+            .options(joinedload(Event.venue))
+            .where(Event.id == event_id)
+        )
+        .scalars()
+        .first()
+    )
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+    return event
+
+
+def _get_venue_or_404(db: Session, venue_id: int) -> Venue:
+    venue = db.execute(select(Venue).where(Venue.id == venue_id)).scalar_one_or_none()
+    if venue is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Venue not found",
+        )
+    return venue
+
+
+@router.get("", response_model=EventsFeedResponse)
+def list_events(
+    search: str | None = Query(default=None),
+    venue_id: int | None = Query(default=None, ge=1),
+    category: str | None = Query(default=None),
+    max_price: int | None = Query(default=None, ge=0),
+    sort: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+) -> EventsFeedResponse:
+    """List upcoming events with nested venue, category counts, and featured headliner."""
+    today = date.today()
+    base_upcoming = list(
+        db.execute(
+            select(Event)
+            .options(joinedload(Event.venue))
+            .where(Event.event_date >= today, Event.status != "CANCELLED")
+            .order_by(Event.event_date.asc(), Event.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    counts = Counter(event.category for event in base_upcoming)
+    category_counts: dict[str, int] = {"All": len(base_upcoming)}
+    for cat_name, cat_count in sorted(counts.items()):
+        category_counts[cat_name] = cat_count
+
+    featured_event = next(
+        (
+            event
+            for event in base_upcoming
+            if event.is_featured and event.status == "ACTIVE"
+        ),
+        None,
+    )
+
+    query = (
+        select(Event)
+        .join(Event.venue)
+        .options(joinedload(Event.venue))
+        .where(Event.event_date >= today, Event.status != "CANCELLED")
+    )
+
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.where(
+            or_(
+                Event.title.ilike(term),
+                Event.subtitle.ilike(term),
+                Event.ticket_code.ilike(term),
+                Venue.name.ilike(term),
+                Venue.city.ilike(term),
+            )
+        )
+
+    if venue_id is not None:
+        query = query.where(Event.venue_id == venue_id)
+
+    if category and category.strip() and category.strip().lower() != "all":
+        query = query.where(func.lower(Event.category) == category.strip().lower())
+
+    if max_price is not None:
+        query = query.where(Event.ticket_price_inr <= max_price)
+
+    if sort == "price-asc":
+        query = query.order_by(Event.ticket_price_inr.asc(), Event.event_date.asc())
+    elif sort == "price-desc":
+        query = query.order_by(Event.ticket_price_inr.desc(), Event.event_date.asc())
+    elif sort == "tickets-asc":
+        query = query.order_by(
+            (Event.total_tickets - Event.booked_tickets).asc(),
+            Event.event_date.asc(),
+        )
+    elif sort == "featured":
+        query = query.order_by(Event.is_featured.desc(), Event.event_date.asc())
+    else:
+        query = query.order_by(Event.event_date.asc(), Event.id.asc())
+
+    filtered_events = list(db.execute(query).scalars().all())
+    return EventsFeedResponse(
+        events=[EventResponse.model_validate(e) for e in filtered_events],
+        category_counts=category_counts,
+        featured_event=(
+            EventResponse.model_validate(featured_event)
+            if featured_event is not None
+            else None
+        ),
+    )
 
 
 @router.post(
@@ -20,89 +145,32 @@ router = APIRouter(prefix="/api/events", tags=["events"])
 def create_event(
     payload: EventCreate,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _current_user: User = Depends(get_current_user),
 ) -> Event:
-    """Create a new event (Admin only) while enforcing unique event_code."""
-    existing = db.execute(
-        select(Event).where(Event.event_code == payload.event_code)
-    ).scalar_one_or_none()
+    """Create a new event via Host Event or Admin console."""
+    _get_venue_or_404(db, payload.venue_id)
 
+    existing = db.execute(
+        select(Event).where(Event.ticket_code == payload.ticket_code)
+    ).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Event code already exists",
+            detail="Ticket code already exists",
         )
 
-    event = Event(**payload.model_dump())
+    if payload.is_featured:
+        db.execute(update(Event).where(Event.is_featured.is_(True)).values(is_featured=False))
+
+    initial_status = "SOLD_OUT" if payload.total_tickets == 0 else "ACTIVE"
+    event = Event(
+        **payload.model_dump(),
+        booked_tickets=0,
+        status=initial_status,
+    )
     db.add(event)
     db.commit()
-    db.refresh(event)
-    return event
-
-
-@router.get("/search", response_model=list[EventResponse])
-def search_events(
-    name: str | None = Query(default=None),
-    venue: str | None = Query(default=None),
-    category: str | None = Query(default=None),
-    start_date: datetime | None = Query(default=None),
-    end_date: datetime | None = Query(default=None),
-    min_price: float | None = Query(default=None, ge=0),
-    max_price: float | None = Query(default=None, ge=0),
-    db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
-) -> list[Event]:
-    """Search upcoming events by name, venue, category, date range, or price range."""
-    now = datetime.now(timezone.utc)
-    query = select(Event).where(Event.event_datetime > now)
-
-    if name and name.strip():
-        query = query.where(Event.name.ilike(f"%{name.strip()}%"))
-    if venue and venue.strip():
-        query = query.where(Event.venue.ilike(f"%{venue.strip()}%"))
-    if category and category.strip():
-        query = query.where(func.lower(Event.category) == category.strip().lower())
-    if start_date is not None:
-        query = query.where(Event.event_datetime >= ensure_utc(start_date))
-    if end_date is not None:
-        query = query.where(Event.event_datetime <= ensure_utc(end_date))
-    if min_price is not None:
-        query = query.where(Event.ticket_price >= min_price)
-    if max_price is not None:
-        query = query.where(Event.ticket_price <= max_price)
-
-    return list(db.execute(query.order_by(Event.event_datetime.asc())).scalars().all())
-
-
-@router.get("", response_model=list[EventResponse])
-def list_upcoming_events(
-    db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
-) -> list[Event]:
-    """Return all upcoming events ordered soonest-first (protected)."""
-    now = datetime.now(timezone.utc)
-    return list(
-        db.execute(
-            select(Event)
-            .where(Event.event_datetime > now)
-            .order_by(Event.event_datetime.asc())
-        )
-        .scalars()
-        .all()
-    )
-
-
-def _get_event_or_404(db: Session, event_id: int) -> Event:
-    """Fetch an event by ID or raise 404 Not Found."""
-    event = db.execute(
-        select(Event).where(Event.id == event_id)
-    ).scalar_one_or_none()
-    if event is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Event not found",
-        )
-    return event
+    return _get_event_or_404(db, event.id)
 
 
 @router.put("/{event_id}", response_model=EventResponse)
@@ -112,27 +180,43 @@ def update_event(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> Event:
-    """Update an event's details (Admin only) while enforcing unique event_code."""
+    """Update an event's details (Admin only) while preserving booked_tickets."""
     event = _get_event_or_404(db, event_id)
+    _get_venue_or_404(db, payload.venue_id)
 
     conflicting = db.execute(
         select(Event).where(
-            Event.event_code == payload.event_code,
+            Event.ticket_code == payload.ticket_code,
             Event.id != event_id,
         )
     ).scalar_one_or_none()
     if conflicting is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Event code already exists",
+            detail="Ticket code already exists",
+        )
+
+    if payload.total_tickets < event.booked_tickets:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Total tickets cannot be less than already booked ({event.booked_tickets})",
+        )
+
+    if payload.is_featured:
+        db.execute(
+            update(Event)
+            .where(Event.id != event_id, Event.is_featured.is_(True))
+            .values(is_featured=False)
         )
 
     for field, value in payload.model_dump().items():
         setattr(event, field, value)
 
+    if event.status != "CANCELLED":
+        event.status = "SOLD_OUT" if event.booked_tickets >= event.total_tickets else "ACTIVE"
+
     db.commit()
-    db.refresh(event)
-    return event
+    return _get_event_or_404(db, event.id)
 
 
 @router.delete("/{event_id}")
@@ -164,9 +248,18 @@ def add_seats(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> Event:
-    """Increase available seats on an event (Admin only)."""
-    event = _get_event_or_404(db, event_id)
-    event.seats_available += payload.seats
+    """Increase total ticket capacity for an event (Admin only)."""
+    _get_event_or_404(db, event_id)
+    db.execute(
+        update(Event)
+        .where(Event.id == event_id)
+        .values(
+            total_tickets=Event.total_tickets + payload.seats,
+            status=case(
+                (Event.status == "SOLD_OUT", "ACTIVE"),
+                else_=Event.status,
+            ),
+        )
+    )
     db.commit()
-    db.refresh(event)
-    return event
+    return _get_event_or_404(db, event_id)

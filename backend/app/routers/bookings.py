@@ -1,31 +1,70 @@
-from datetime import datetime, timezone
+from datetime import date
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import case, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models import Booking, Event, User
-from app.schemas import BookingCreate, BookingDetailResponse, BookingResponse, ensure_utc
+from app.models import Booking, Event, PromoCode, User
+from app.schemas import (
+    BookingCreate,
+    BookingDetailResponse,
+    BookingResponse,
+    PromoCodeResponse,
+)
 
 router = APIRouter(prefix="/api", tags=["bookings"])
 
 
+def _generate_booking_ref(db: Session) -> str:
+    """Generate a unique collector booking reference such as SP-IND-4821."""
+    for _ in range(10):
+        candidate = f"SP-IND-{secrets.randbelow(9000) + 1000}"
+        exists = db.execute(
+            select(Booking.id).where(Booking.booking_ref == candidate)
+        ).scalar_one_or_none()
+        if exists is None:
+            return candidate
+    return f"SP-IND-{secrets.token_hex(3).upper()}"
+
+
+@router.get("/promo-codes/{code}", response_model=PromoCodeResponse)
+def validate_promo_code(
+    code: str,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+) -> PromoCode:
+    """Validate an active promo code from the database."""
+    normalized = code.strip().upper()
+    promo = db.execute(
+        select(PromoCode).where(
+            PromoCode.code == normalized,
+            PromoCode.is_active.is_(True),
+        )
+    ).scalar_one_or_none()
+    if promo is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Promo code is invalid or inactive",
+        )
+    return promo
+
+
 @router.post(
-    "/events/{event_id}/book",
+    "/bookings",
     response_model=BookingResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def book_event(
-    event_id: int,
+def create_booking(
     payload: BookingCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> Booking:
-    """Book tickets for an upcoming event while atomically updating available seats."""
+) -> BookingResponse:
+    """Book event tickets by quantity (1-10) using an atomic DB counter guard."""
     event = db.execute(
-        select(Event).where(Event.id == event_id)
+        select(Event).where(Event.id == payload.event_id)
     ).scalar_one_or_none()
     if event is None:
         raise HTTPException(
@@ -33,37 +72,84 @@ def book_event(
             detail="Event not found",
         )
 
-    if ensure_utc(event.event_datetime) <= datetime.now(timezone.utc):
+    if event.event_date < date.today():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot book tickets for a past event",
         )
 
-    # Atomic conditional update prevents overselling seats under concurrent requests.
+    if event.status == "CANCELLED":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This event has been cancelled",
+        )
+
+    promo_applied: str | None = None
+    discount_inr = 0
+    subtotal = event.ticket_price_inr * payload.quantity
+
+    if payload.promo_code:
+        promo = db.execute(
+            select(PromoCode).where(
+                PromoCode.code == payload.promo_code,
+                PromoCode.is_active.is_(True),
+            )
+        ).scalar_one_or_none()
+        if promo is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or inactive promo code",
+            )
+        promo_applied = promo.code
+        raw_discount = (subtotal * promo.discount_percent) // 100
+        discount_inr = min(raw_discount, promo.max_discount_inr)
+
+    # Atomic counter guard prevents overselling under concurrent requests.
     result = db.execute(
         update(Event)
-        .where(Event.id == event_id, Event.seats_available >= payload.tickets)
-        .values(seats_available=Event.seats_available - payload.tickets)
+        .where(
+            Event.id == payload.event_id,
+            Event.status == "ACTIVE",
+            (Event.total_tickets - Event.booked_tickets) >= payload.quantity,
+        )
+        .values(
+            booked_tickets=Event.booked_tickets + payload.quantity,
+            status=case(
+                (Event.booked_tickets + payload.quantity >= Event.total_tickets, "SOLD_OUT"),
+                else_="ACTIVE",
+            ),
+        )
     )
     if result.rowcount == 0:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Not enough seats available ({event.seats_available} remaining)",
+            detail="Not enough tickets left for this event",
         )
 
-    total_price = round(event.ticket_price * payload.tickets, 2)
+    convenience_fee_inr = round(subtotal * 0.05)
+    total_paid_inr = max(0, subtotal - discount_inr + convenience_fee_inr)
+
     booking = Booking(
+        booking_ref=_generate_booking_ref(db),
         user_id=current_user.id,
         event_id=event.id,
-        tickets=payload.tickets,
-        total_price=total_price,
-        status="confirmed",
+        quantity=payload.quantity,
+        unit_price_inr=event.ticket_price_inr,
+        promo_code_applied=promo_applied,
+        discount_inr=discount_inr,
+        convenience_fee_inr=convenience_fee_inr,
+        total_paid_inr=total_paid_inr,
+        status="CONFIRMED",
     )
     db.add(booking)
     db.commit()
     db.refresh(booking)
-    return booking
+    db.refresh(event)
+
+    response = BookingResponse.model_validate(booking)
+    response.available_tickets = event.available_tickets
+    return response
 
 
 @router.get("/bookings/me", response_model=list[BookingDetailResponse])
@@ -71,31 +157,35 @@ def get_my_bookings(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[Booking]:
-    """Return all bookings made by the currently logged-in user, newest first."""
+    """Return all bookings made by the logged-in user joined with event & venue."""
     return list(
         db.execute(
             select(Booking)
-            .options(joinedload(Booking.event))
+            .options(joinedload(Booking.event).joinedload(Event.venue))
             .where(Booking.user_id == current_user.id)
-            .order_by(Booking.booked_at.desc(), Booking.id.desc())
+            .order_by(Booking.created_at.desc(), Booking.id.desc())
         )
         .scalars()
         .all()
     )
 
 
-@router.post("/bookings/{booking_id}/cancel", response_model=BookingResponse)
+@router.patch("/bookings/{booking_id}/cancel", response_model=BookingResponse)
 def cancel_booking(
     booking_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> Booking:
-    """Cancel a confirmed booking owned by the current user before the event starts."""
-    booking = db.execute(
-        select(Booking)
-        .options(joinedload(Booking.event))
-        .where(Booking.id == booking_id)
-    ).scalar_one_or_none()
+) -> BookingResponse:
+    """Cancel a confirmed booking owned by the current user and restore ticket count."""
+    booking = (
+        db.execute(
+            select(Booking)
+            .options(joinedload(Booking.event))
+            .where(Booking.id == booking_id)
+        )
+        .scalars()
+        .first()
+    )
     if booking is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -108,23 +198,22 @@ def cancel_booking(
             detail="You can only cancel your own bookings",
         )
 
-    if booking.status == "cancelled":
+    if booking.status == "CANCELLED":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Booking is already cancelled",
         )
 
-    if ensure_utc(booking.event.event_datetime) <= datetime.now(timezone.utc):
+    if booking.event.event_date < date.today():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot cancel a booking after the event has started",
+            detail="Cannot cancel a booking after the event date has passed",
         )
 
-    # Conditional update prevents double-restoring seats on concurrent cancel calls.
     updated = db.execute(
         update(Booking)
-        .where(Booking.id == booking_id, Booking.status == "confirmed")
-        .values(status="cancelled")
+        .where(Booking.id == booking_id, Booking.status == "CONFIRMED")
+        .values(status="CANCELLED")
     )
     if updated.rowcount == 0:
         db.rollback()
@@ -136,8 +225,23 @@ def cancel_booking(
     db.execute(
         update(Event)
         .where(Event.id == booking.event_id)
-        .values(seats_available=Event.seats_available + booking.tickets)
+        .values(
+            booked_tickets=case(
+                (Event.booked_tickets >= booking.quantity, Event.booked_tickets - booking.quantity),
+                else_=0,
+            ),
+            status=case(
+                (Event.status == "SOLD_OUT", "ACTIVE"),
+                else_=Event.status,
+            ),
+        )
     )
     db.commit()
     db.refresh(booking)
-    return booking
+    updated_event = db.execute(
+        select(Event).where(Event.id == booking.event_id)
+    ).scalar_one()
+
+    response = BookingResponse.model_validate(booking)
+    response.available_tickets = updated_event.available_tickets
+    return response
