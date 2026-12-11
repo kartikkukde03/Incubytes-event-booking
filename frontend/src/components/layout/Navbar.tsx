@@ -1,12 +1,14 @@
-import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { LogOut, Menu, Plus, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { useBoxOffice } from "../../context/BoxOfficeContext";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 
 export function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { openHostModal } = useBoxOffice();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -16,18 +18,19 @@ export function Navbar() {
     navigate("/login");
   };
 
+  const handleHostClick = () => {
+    setMobileMenuOpen(false);
+    openHostModal();
+  };
+
   const zineNavClass = ({ isActive }: { isActive: boolean }) =>
     `inline-flex items-center gap-2 px-4 py-1.5 font-display text-xs sm:text-sm font-bold uppercase tracking-wider transition-all ${
-      isActive
-        ? "bg-ink text-canvas"
-        : "text-ink hover:bg-ink/10"
+      isActive ? "bg-ink text-canvas" : "text-ink hover:bg-ink/10"
     }`;
 
   const mobileNavClass = ({ isActive }: { isActive: boolean }) =>
     `inline-flex items-center gap-2 px-3.5 py-2.5 font-display text-xs font-bold uppercase tracking-wider transition-colors ${
-      isActive
-        ? "bg-ink text-canvas"
-        : "text-ink hover:bg-surface-muted"
+      isActive ? "bg-ink text-canvas" : "text-ink hover:bg-surface-muted"
     }`;
 
   const userInitial = user?.name?.trim().charAt(0).toUpperCase() || "U";
@@ -65,7 +68,7 @@ export function Navbar() {
                 StagePass
               </span>
               <span className="bg-accent px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
-                VOL.04
+                INDIA
               </span>
             </span>
             <span className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
@@ -95,6 +98,11 @@ export function Navbar() {
             </nav>
 
             <div className="hidden items-center gap-2.5 md:flex">
+              <Button variant="acid" size="sm" onClick={handleHostClick}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Host Event</span>
+              </Button>
+
               <div className="flex items-center gap-2.5 border-2 border-ink bg-ink px-3 py-1.5 text-canvas">
                 <span
                   aria-hidden="true"
@@ -105,6 +113,7 @@ export function Navbar() {
                 <span className="font-mono text-xs font-bold tracking-wide">{user.name}</span>
                 {isAdmin ? <Badge tone="acid">Admin</Badge> : null}
               </div>
+
               <Button variant="secondary" size="sm" onClick={handleLogout}>
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sign out</span>
@@ -180,6 +189,13 @@ export function Navbar() {
               </NavLink>
             ) : null}
           </nav>
+
+          <div className="mt-3">
+            <Button variant="acid" size="sm" className="w-full" onClick={handleHostClick}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Host Event</span>
+            </Button>
+          </div>
 
           <div className="mt-4 flex items-center justify-between border-t-2 border-ink/20 pt-4">
             <div className="flex items-center gap-2">

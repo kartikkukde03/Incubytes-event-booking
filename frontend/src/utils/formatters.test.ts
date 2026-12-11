@@ -2,59 +2,75 @@ import { describe, expect, it } from "vitest";
 import type { BookingDetailItem, EventItem } from "../types/api";
 import {
   formatCurrency,
-  formatEventDateTime,
+  formatEventDate,
   getEventBookingState,
   isBookingCancellable,
 } from "./formatters";
 
 const baseEvent: EventItem = {
   id: 1,
-  event_code: "JAZZ-01",
-  name: "Midnight Jazz Quartet",
-  venue: "Blue Note Hall",
-  category: "concert",
-  event_datetime: "2027-05-20T19:30:00Z",
-  ticket_price: 45,
-  seats_available: 12,
+  ticket_code: "DDJ-0032",
+  title: "Diljit Dosanjh",
+  subtitle: "Dil-Luminati India Tour",
+  category: "Concert",
+  venue_id: 1,
+  venue: {
+    id: 1,
+    name: "DY Patil Stadium",
+    city: "Mumbai",
+    venue_type: "Open-Air Stadium",
+  },
+  event_date: "2027-05-20",
+  event_time: "08:00 PM",
+  ticket_price_inr: 3499,
+  total_tickets: 120,
+  booked_tickets: 84,
+  available_tickets: 36,
+  is_featured: true,
+  banner_tag: "HEADLINER",
+  status: "ACTIVE",
   created_at: "2026-12-01T10:00:00Z",
 };
 
 describe("formatters", () => {
-  it("formats ticket prices as USD currency with clean decimals", () => {
-    expect(formatCurrency(45)).toBe("$45.00");
+  it("formats INR ticket prices cleanly", () => {
+    expect(formatCurrency(3499)).toBe("₹3,499");
     expect(formatCurrency(0)).toBe("Free");
-    expect(formatCurrency(129.5)).toBe("$129.50");
+    expect(formatCurrency(799)).toBe("₹799");
   });
 
-  it("formats ISO event timestamps into readable date and time parts", () => {
-    const formatted = formatEventDateTime("2027-05-20T19:30:00Z");
-    expect(formatted.dateLabel.length).toBeGreaterThan(0);
-    expect(formatted.timeLabel.length).toBeGreaterThan(0);
-    expect(formatted.fullLabel).toContain(formatted.dateLabel);
+  it("formats event_date and event_time into readable parts", () => {
+    const formatted = formatEventDate("2027-05-20", "08:00 PM");
+    expect(formatted.monthShort).toBe("MAY");
+    expect(formatted.dayOfMonth).toBe("20");
+    expect(formatted.fullLabel).toContain("08:00 PM");
   });
 
-  it("determines when an event is bookable, low-seats, sold out, or started", () => {
-    const beforeStart = new Date("2027-05-19T12:00:00Z");
-    const afterStart = new Date("2027-05-20T20:00:00Z");
+  it("determines when an event is bookable, low-stock, sold out, or ended", () => {
+    const beforeEvent = new Date(2027, 4, 19);
+    const afterEvent = new Date(2027, 4, 21);
 
-    expect(getEventBookingState(baseEvent, beforeStart)).toEqual({
+    expect(getEventBookingState(baseEvent, beforeEvent)).toEqual({
       bookable: true,
       reason: null,
-      statusLabel: "12 seats left",
+      statusLabel: "36 tickets left",
       tone: "available",
     });
 
     expect(
-      getEventBookingState({ ...baseEvent, seats_available: 4 }, beforeStart),
+      getEventBookingState({ ...baseEvent, available_tickets: 11 }, beforeEvent),
     ).toEqual({
       bookable: true,
       reason: null,
-      statusLabel: "Only 4 left",
+      statusLabel: "11 tickets left",
       tone: "low",
     });
 
     expect(
-      getEventBookingState({ ...baseEvent, seats_available: 0 }, beforeStart),
+      getEventBookingState(
+        { ...baseEvent, available_tickets: 0, status: "SOLD_OUT" },
+        beforeEvent,
+      ),
     ).toEqual({
       bookable: false,
       reason: "Sold out",
@@ -62,33 +78,38 @@ describe("formatters", () => {
       tone: "sold-out",
     });
 
-    expect(getEventBookingState(baseEvent, afterStart)).toEqual({
+    expect(getEventBookingState(baseEvent, afterEvent)).toEqual({
       bookable: false,
-      reason: "Event started",
-      statusLabel: "Event started",
+      reason: "Event ended",
+      statusLabel: "Event ended",
       tone: "started",
     });
   });
 
-  it("permits cancellation only for confirmed future bookings", () => {
+  it("permits cancellation only for CONFIRMED future/today bookings", () => {
     const futureBooking: BookingDetailItem = {
       id: 10,
+      booking_ref: "SP-IND-4821",
       user_id: 2,
       event_id: 1,
-      tickets: 2,
-      total_price: 90,
-      booked_at: "2027-05-01T12:00:00Z",
-      status: "confirmed",
+      quantity: 2,
+      unit_price_inr: 3499,
+      promo_code_applied: null,
+      discount_inr: 0,
+      convenience_fee_inr: 350,
+      total_paid_inr: 7348,
+      status: "CONFIRMED",
+      created_at: "2027-05-01T12:00:00Z",
       event: baseEvent,
     };
 
-    const beforeStart = new Date("2027-05-19T12:00:00Z");
-    const afterStart = new Date("2027-05-20T20:00:00Z");
+    const beforeEvent = new Date(2027, 4, 19);
+    const afterEvent = new Date(2027, 4, 21);
 
-    expect(isBookingCancellable(futureBooking, beforeStart)).toBe(true);
-    expect(isBookingCancellable({ ...futureBooking, status: "cancelled" }, beforeStart)).toBe(
+    expect(isBookingCancellable(futureBooking, beforeEvent)).toBe(true);
+    expect(isBookingCancellable({ ...futureBooking, status: "CANCELLED" }, beforeEvent)).toBe(
       false,
     );
-    expect(isBookingCancellable(futureBooking, afterStart)).toBe(false);
+    expect(isBookingCancellable(futureBooking, afterEvent)).toBe(false);
   });
 });

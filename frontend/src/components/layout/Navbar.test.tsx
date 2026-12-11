@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { AuthProvider } from "../../context/AuthContext";
+import { BoxOfficeProvider } from "../../context/BoxOfficeContext";
 import { Navbar } from "./Navbar";
 
 describe("Navbar", () => {
@@ -13,7 +14,9 @@ describe("Navbar", () => {
     render(
       <MemoryRouter>
         <AuthProvider>
-          <Navbar />
+          <BoxOfficeProvider>
+            <Navbar />
+          </BoxOfficeProvider>
         </AuthProvider>
       </MemoryRouter>,
     );
@@ -23,7 +26,7 @@ describe("Navbar", () => {
     expect(screen.queryByRole("link", { name: "My Bookings" })).not.toBeInTheDocument();
   });
 
-  it("hides Admin link for standard users and shows it for admins", () => {
+  it("hides Admin link for standard users, shows Host Event, and shows Admin for admins", () => {
     localStorage.setItem(
       "stagepass_auth",
       JSON.stringify({
@@ -41,13 +44,16 @@ describe("Navbar", () => {
     const { unmount } = render(
       <MemoryRouter>
         <AuthProvider>
-          <Navbar />
+          <BoxOfficeProvider>
+            <Navbar />
+          </BoxOfficeProvider>
         </AuthProvider>
       </MemoryRouter>,
     );
 
     expect(screen.getByRole("link", { name: "Events" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "My Bookings" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Host Event" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
     unmount();
 
@@ -68,7 +74,9 @@ describe("Navbar", () => {
     render(
       <MemoryRouter>
         <AuthProvider>
-          <Navbar />
+          <BoxOfficeProvider>
+            <Navbar />
+          </BoxOfficeProvider>
         </AuthProvider>
       </MemoryRouter>,
     );

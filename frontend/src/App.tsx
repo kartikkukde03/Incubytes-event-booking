@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell";
 import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from "./components/layout/RouteGuards";
 import { AuthProvider } from "./context/AuthContext";
+import { BoxOfficeProvider } from "./context/BoxOfficeContext";
 import { ToastProvider } from "./context/ToastContext";
 import { AdminPage } from "./pages/AdminPage";
 import { AuthPage } from "./pages/AuthPage";
@@ -38,7 +39,9 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
-          <AppRoutes />
+          <BoxOfficeProvider>
+            <AppRoutes />
+          </BoxOfficeProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>

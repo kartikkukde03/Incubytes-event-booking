@@ -1,36 +1,35 @@
 import type {
   AddSeatsRequest,
   EventCreateRequest,
+  EventFeedQueryParams,
   EventItem,
-  EventSearchParams,
+  EventsFeedResponse,
 } from "../types/api";
 import { apiRequest } from "./client";
 
-export function listUpcomingEvents(token: string): Promise<EventItem[]> {
-  return apiRequest<EventItem[]>("/api/events", { token });
-}
-
-export function searchEvents(
+export function listEventsFeed(
   token: string,
-  params: EventSearchParams,
-): Promise<EventItem[]> {
+  params: EventFeedQueryParams = {},
+): Promise<EventsFeedResponse> {
   const query = new URLSearchParams();
 
-  if (params.name?.trim()) query.set("name", params.name.trim());
-  if (params.venue?.trim()) query.set("venue", params.venue.trim());
-  if (params.category?.trim()) query.set("category", params.category.trim());
-  if (params.start_date) query.set("start_date", params.start_date);
-  if (params.end_date) query.set("end_date", params.end_date);
-  if (params.min_price !== undefined && String(params.min_price).trim() !== "") {
-    query.set("min_price", String(params.min_price));
+  if (params.search?.trim()) query.set("search", params.search.trim());
+  if (params.venue_id !== undefined && String(params.venue_id).trim() !== "") {
+    query.set("venue_id", String(params.venue_id));
+  }
+  if (params.category?.trim() && params.category.trim().toLowerCase() !== "all") {
+    query.set("category", params.category.trim());
   }
   if (params.max_price !== undefined && String(params.max_price).trim() !== "") {
     query.set("max_price", String(params.max_price));
   }
+  if (params.sort?.trim()) {
+    query.set("sort", params.sort.trim());
+  }
 
   const queryString = query.toString();
-  const path = queryString ? `/api/events/search?${queryString}` : "/api/events/search";
-  return apiRequest<EventItem[]>(path, { token });
+  const path = queryString ? `/api/events?${queryString}` : "/api/events";
+  return apiRequest<EventsFeedResponse>(path, { token });
 }
 
 export function createEvent(token: string, payload: EventCreateRequest): Promise<EventItem> {

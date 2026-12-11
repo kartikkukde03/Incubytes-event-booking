@@ -1,67 +1,85 @@
 import type { BookingDetailItem, EventItem } from "../types/api";
 
-const currencyFormatter = new Intl.NumberFormat("en-US", {
+const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
+  currency: "INR",
+  maximumFractionDigits: 0,
 });
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
+const dateFormatter = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
   month: "short",
   day: "numeric",
   year: "numeric",
 });
 
-const timeFormatter = new Intl.DateTimeFormat("en-US", {
+const timestampFormatter = new Intl.DateTimeFormat("en-IN", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
   hour: "numeric",
   minute: "2-digit",
 });
 
 const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "short" });
-const weekdayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short" });
 
-export function formatCurrency(amount: number): string {
-  if (amount === 0) {
+export function formatCurrency(amountInr: number): string {
+  if (amountInr === 0) {
     return "Free";
   }
-  return currencyFormatter.format(amount);
+  return inrFormatter.format(amountInr);
 }
 
 export interface FormattedDateParts {
   dateLabel: string;
-  timeLabel: string;
   monthShort: string;
   dayOfMonth: string;
-  weekdayShort: string;
   fullLabel: string;
 }
 
-export function formatEventDateTime(isoDate: string): FormattedDateParts {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) {
+function parseDateOnlyLocal(dateStr: string): Date {
+  // Parse YYYY-MM-DD in local midnight to prevent UTC off-by-one shifts
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  return new Date(dateStr);
+}
+
+export function toLocalIsoDateString(date: Date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function formatEventDate(
+  eventDate: string,
+  eventTime?: string,
+): FormattedDateParts {
+  const parsed = parseDateOnlyLocal(eventDate);
+  if (Number.isNaN(parsed.getTime())) {
     return {
-      dateLabel: isoDate,
-      timeLabel: "",
+      dateLabel: eventDate,
       monthShort: "---",
       dayOfMonth: "--",
-      weekdayShort: "---",
-      fullLabel: isoDate,
+      fullLabel: eventTime ? `${eventDate} • ${eventTime}` : eventDate,
     };
   }
 
-  const dateLabel = dateFormatter.format(date);
-  const timeLabel = timeFormatter.format(date);
-
+  const dateLabel = dateFormatter.format(parsed);
   return {
     dateLabel,
-    timeLabel,
-    monthShort: monthFormatter.format(date).toUpperCase(),
-    dayOfMonth: String(date.getDate()).padStart(2, "0"),
-    weekdayShort: weekdayFormatter.format(date).toUpperCase(),
-    fullLabel: `${dateLabel} • ${timeLabel}`,
+    monthShort: monthFormatter.format(parsed).toUpperCase(),
+    dayOfMonth: String(parsed.getDate()).padStart(2, "0"),
+    fullLabel: eventTime ? `${dateLabel} • ${eventTime}` : dateLabel,
   };
+}
+
+export function formatTimestamp(isoTimestamp: string): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) {
+    return isoTimestamp;
+  }
+  return timestampFormatter.format(date);
 }
 
 export type EventAvailabilityTone = "available" | "low" | "sold-out" | "started";
@@ -74,20 +92,29 @@ export interface EventBookingState {
 }
 
 export function getEventBookingState(
-  event: Pick<EventItem, "event_datetime" | "seats_available">,
+  event: Pick<EventItem, "event_date" | "available_tickets" | "status">,
   now: Date = new Date(),
 ): EventBookingState {
-  const eventTime = new Date(event.event_datetime).getTime();
-  if (!Number.isNaN(eventTime) && eventTime <= now.getTime()) {
+  if (event.status === "CANCELLED") {
     return {
       bookable: false,
-      reason: "Event started",
-      statusLabel: "Event started",
+      reason: "Cancelled",
+      statusLabel: "Cancelled",
       tone: "started",
     };
   }
 
-  if (event.seats_available <= 0) {
+  const todayStr = toLocalIsoDateString(now);
+  if (event.event_date < todayStr) {
+    return {
+      bookable: false,
+      reason: "Event ended",
+      statusLabel: "Event ended",
+      tone: "started",
+    };
+  }
+
+  if (event.status === "SOLD_OUT" || event.available_tickets <= 0) {
     return {
       bookable: false,
       reason: "Sold out",
@@ -96,11 +123,11 @@ export function getEventBookingState(
     };
   }
 
-  if (event.seats_available <= 5) {
+  if (event.available_tickets <= 15) {
     return {
       bookable: true,
       reason: null,
-      statusLabel: `Only ${event.seats_available} left`,
+      statusLabel: `${event.available_tickets} tickets left`,
       tone: "low",
     };
   }
@@ -108,7 +135,7 @@ export function getEventBookingState(
   return {
     bookable: true,
     reason: null,
-    statusLabel: `${event.seats_available} seats left`,
+    statusLabel: `${event.available_tickets} tickets left`,
     tone: "available",
   };
 }
@@ -117,20 +144,9 @@ export function isBookingCancellable(
   booking: Pick<BookingDetailItem, "status" | "event">,
   now: Date = new Date(),
 ): boolean {
-  if (booking.status !== "confirmed") {
+  if (booking.status !== "CONFIRMED") {
     return false;
   }
-  const eventTime = new Date(booking.event.event_datetime).getTime();
-  return !Number.isNaN(eventTime) && eventTime > now.getTime();
-}
-
-export function toDateTimeLocalInputValue(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
+  const todayStr = toLocalIsoDateString(now);
+  return booking.event.event_date >= todayStr;
 }
