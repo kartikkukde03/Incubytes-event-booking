@@ -1,4 +1,4 @@
-import { Calendar, Clock, MapPin, RefreshCw, Ticket } from "lucide-react";
+import { RefreshCw, Ticket } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import { listUpcomingEvents, searchEvents } from "../api/events";
@@ -26,7 +26,7 @@ import { useDocumentTitle } from "../utils/useDocumentTitle";
 
 export function EventsPage() {
   useDocumentTitle("Upcoming Events");
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { notify } = useToast();
 
   const [filters, setFilters] = useState<EventFilterValues>(INITIAL_EVENT_FILTERS);
@@ -129,18 +129,157 @@ export function EventsPage() {
   };
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-8">
+      {!isLoading && !error && featuredEvent && featuredDates ? (
+        <aside
+          aria-label="Featured upcoming event"
+          className="overflow-hidden border-2 border-ink bg-ink text-canvas zine-shadow"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            <div className="relative flex flex-col justify-between border-b-2 border-stone-800 p-6 sm:p-10 lg:col-span-7 lg:border-b-0 lg:border-r-2">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-6 right-4 select-none font-editorial text-[140px] leading-none italic text-white/[0.04] sm:text-[180px]"
+              >
+                01
+              </span>
+
+              <div className="relative z-10 space-y-4">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="bg-accent px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-white">
+                    UP NEXT // {featuredEvent.event_code}
+                  </span>
+                  <span className="bg-acid px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                    ● {featuredEvent.seats_available} OPEN SEATS
+                  </span>
+                </div>
+
+                <p className="font-editorial text-4xl leading-[0.94] tracking-tight text-canvas sm:text-6xl lg:text-7xl">
+                  {featuredEvent.name}
+                </p>
+
+                <p className="max-w-xl text-sm leading-relaxed text-stone-300 sm:text-base">
+                  Live at <strong className="text-white">{featuredEvent.venue}</strong>. Reserve
+                  verified seats straight from the official box office ledger.
+                </p>
+              </div>
+
+              <div className="relative z-10 mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-stone-800 pt-6">
+                <div className="flex flex-wrap items-center gap-6 font-mono text-xs text-stone-300">
+                  <div>
+                    <span className="block text-[10px] uppercase text-stone-400">
+                      DATE &amp; DOOR
+                    </span>
+                    <span className="font-semibold text-white">
+                      {featuredDates.dateLabel} • {featuredDates.timeLabel}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase text-stone-400">CATEGORY</span>
+                    <span className="font-semibold uppercase text-acid">
+                      {featuredEvent.category}
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="acid"
+                  size="lg"
+                  onClick={() => setSelectedEvent(featuredEvent)}
+                  aria-label={`Spotlight book ${featuredEvent.name}`}
+                >
+                  <span>Reserve — {formatCurrency(featuredEvent.ticket_price)}</span>
+                  <span aria-hidden="true">→</span>
+                </Button>
+              </div>
+            </div>
+
+            <div className="relative flex flex-col items-center justify-center overflow-hidden bg-ink-secondary p-6 sm:p-10 lg:col-span-5">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 400 400"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-15"
+              >
+                <circle
+                  cx="200"
+                  cy="200"
+                  r="180"
+                  fill="none"
+                  stroke="#F4EFE6"
+                  strokeWidth="1"
+                  strokeDasharray="4 6"
+                />
+                <circle cx="200" cy="200" r="130" fill="none" stroke="#FF4D1C" strokeWidth="1" />
+                <line x1="0" y1="200" x2="400" y2="200" stroke="#F4EFE6" strokeWidth="0.5" />
+                <line x1="200" y1="0" x2="200" y2="400" stroke="#F4EFE6" strokeWidth="0.5" />
+              </svg>
+
+              <button
+                type="button"
+                onClick={() => setSelectedEvent(featuredEvent)}
+                className="group relative w-full max-w-[320px] cursor-pointer text-left select-none"
+                aria-label={`Open ticket reservation for ${featuredEvent.name}`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="vinyl-disc absolute top-1/2 -right-10 hidden h-44 w-44 -translate-y-1/2 items-center justify-center rounded-full border-2 border-stone-700 bg-ink shadow-2xl sm:flex"
+                >
+                  <div className="flex h-36 w-36 items-center justify-center rounded-full border border-stone-800">
+                    <div className="flex h-24 w-24 items-center justify-center rounded-full border border-stone-800">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-canvas bg-vermilion">
+                        <div className="h-3 w-3 rounded-full bg-ink" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="relative z-10 border-2 border-canvas bg-canvas p-5 text-ink shadow-2xl transition-transform group-hover:-translate-x-2">
+                  <div className="flex items-center justify-between border-b-2 border-ink pb-2.5">
+                    <span className="font-mono text-[11px] font-bold">
+                      PRESSING // {featuredEvent.event_code}
+                    </span>
+                    <span className="bg-ink px-2 py-0.5 font-mono text-[10px] font-bold text-acid">
+                      ON SALE
+                    </span>
+                  </div>
+
+                  <div className="py-4">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-ink-muted">
+                      LIVE AT {featuredEvent.venue}
+                    </span>
+                    <p className="mt-1 font-editorial text-3xl leading-none text-ink">
+                      {featuredEvent.name}
+                    </p>
+                    <p className="mt-2 font-mono text-xs font-bold text-accent">
+                      {featuredDates.monthShort} {featuredDates.dayOfMonth} //{" "}
+                      {formatCurrency(featuredEvent.ticket_price)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t-2 border-dashed border-ink/25 pt-3 font-mono text-[10px]">
+                    <span className="uppercase">
+                      HOLDER: <strong>{user?.name ?? "PATRON"}</strong>
+                    </span>
+                    <span className="font-bold underline group-hover:text-accent">
+                      BOOK NOW →
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </aside>
+      ) : null}
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-accent">
-            Box Office Schedule
-          </p>
-          <h1 className="text-3xl font-semibold text-ink sm:text-4xl">
+        <div>
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-accent">
+            02 // CURATED PROGRAMME
+          </span>
+          <h1 className="mt-1 font-editorial text-4xl leading-none text-ink sm:text-5xl">
             Upcoming Events
           </h1>
-          <p className="max-w-2xl text-sm text-ink-muted">
-            Reserve verified seats for concerts, conferences, theatre, and live sports.
-          </p>
         </div>
 
         <Button
@@ -154,95 +293,6 @@ export function EventsPage() {
           <span>Refresh</span>
         </Button>
       </div>
-
-      {!isLoading && !error && featuredEvent && featuredDates ? (
-        <aside
-          aria-label="Featured upcoming event"
-          className="relative overflow-hidden rounded-3xl border border-stone-800 bg-ink text-white shadow-[var(--shadow-editorial)]"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-25"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 82% 25%, #C2410C 0%, transparent 50%), radial-gradient(circle at 15% 85%, #EA580C 0%, transparent 45%)",
-            }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-0 top-0 bottom-0 hidden w-1/2 opacity-10 lg:block"
-          >
-            <svg viewBox="0 0 400 400" className="h-full w-full object-cover">
-              <circle
-                cx="280"
-                cy="200"
-                r="170"
-                fill="none"
-                stroke="#FDBA74"
-                strokeWidth="1.5"
-                strokeDasharray="6 6"
-              />
-              <circle cx="280" cy="200" r="120" fill="none" stroke="#FFFFFF" strokeWidth="1" />
-              <circle cx="280" cy="200" r="70" fill="none" stroke="#C2410C" strokeWidth="2" />
-            </svg>
-          </div>
-
-          <div className="relative flex flex-col justify-between gap-6 p-6 sm:p-8 lg:flex-row lg:items-center lg:p-10">
-            <div className="max-w-2xl space-y-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wide text-white">
-                  Up Next
-                </span>
-                <span className="rounded-md border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-xs text-stone-200">
-                  {featuredEvent.event_code}
-                </span>
-                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-300">
-                  {featuredEvent.seats_available} open seats
-                </span>
-              </div>
-
-              <p className="font-display text-2xl font-bold leading-tight text-canvas sm:text-4xl">
-                {featuredEvent.name}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-stone-300 sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4 text-orange-400" aria-hidden="true" />
-                  {featuredEvent.venue}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="h-4 w-4 text-orange-400" aria-hidden="true" />
-                  {featuredDates.dateLabel}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-orange-400" aria-hidden="true" />
-                  {featuredDates.timeLabel}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 flex-col items-start justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 sm:flex-row sm:items-center lg:flex-col lg:items-end">
-              <div className="lg:text-right">
-                <span className="block text-xs font-medium uppercase tracking-wider text-stone-400">
-                  Ticket Price
-                </span>
-                <span className="font-display text-3xl font-bold tabular-nums text-white">
-                  {formatCurrency(featuredEvent.ticket_price)}
-                </span>
-              </div>
-              <Button
-                type="button"
-                size="md"
-                onClick={() => setSelectedEvent(featuredEvent)}
-                aria-label={`Spotlight book ${featuredEvent.name}`}
-              >
-                <Ticket className="h-4 w-4" aria-hidden="true" />
-                <span>Select Seats &amp; Book</span>
-              </Button>
-            </div>
-          </div>
-        </aside>
-      ) : null}
 
       <EventFiltersBar
         filters={filters}
@@ -269,7 +319,7 @@ export function EventsPage() {
       ) : null}
 
       {isLoading ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-label="Loading events">
+        <div className="grid gap-7 md:grid-cols-2 lg:grid-cols-3" aria-label="Loading events">
           <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />
@@ -292,7 +342,7 @@ export function EventsPage() {
           }
         />
       ) : !error ? (
-        <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
           {visibleEvents.map((event) => (
             <li key={event.id}>
               <EventCard event={event} onBook={(chosen) => setSelectedEvent(chosen)} />
@@ -304,6 +354,7 @@ export function EventsPage() {
       <BookingModal
         event={selectedEvent}
         token={token}
+        holderName={user?.name}
         onClose={() => setSelectedEvent(null)}
         onBooked={handleBooked}
       />

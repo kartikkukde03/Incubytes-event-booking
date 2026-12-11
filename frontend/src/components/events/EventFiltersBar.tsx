@@ -152,7 +152,7 @@ export function EventFiltersBar({
     sortBy !== "date-asc";
 
   return (
-    <div className="rounded-3xl border border-border/90 bg-surface p-5 shadow-[var(--shadow-editorial)] sm:p-6">
+    <div className="border-2 border-ink bg-surface p-5 zine-shadow sm:p-6">
       <form
         role="search"
         onSubmit={handleSubmit}
@@ -207,7 +207,7 @@ export function EventFiltersBar({
         {showAdvanced ? (
           <div
             id={advancedPanelId}
-            className="grid gap-4 rounded-2xl border border-border bg-canvas/70 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
+            className="grid gap-4 border-2 border-ink bg-surface-muted p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end"
           >
             <InputField
               label="From date"
@@ -246,7 +246,7 @@ export function EventFiltersBar({
               onChange={(e) => setDraft((prev) => ({ ...prev, maxPrice: e.target.value }))}
             />
             {onAvailableOnlyChange ? (
-              <label className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink select-none">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 border-2 border-ink bg-surface px-3.5 py-2 font-mono text-xs font-bold uppercase text-ink select-none">
                 <input
                   type="checkbox"
                   checked={availableOnly}
@@ -259,7 +259,7 @@ export function EventFiltersBar({
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-t-2 border-ink/15 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div role="group" aria-label="Event category" className="flex flex-wrap items-center gap-2">
             {CATEGORY_OPTIONS.map((option) => {
               const selected = draft.category === option.value;
@@ -269,10 +269,10 @@ export function EventFiltersBar({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleCategoryClick(option.value)}
-                  className={`min-h-9 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  className={`min-h-9 border-2 border-ink px-3.5 py-1.5 font-mono text-xs font-bold uppercase transition-all cursor-pointer ${
                     selected
-                      ? "border-ink bg-ink text-white shadow-2xs"
-                      : "border-border-strong bg-surface text-ink-muted hover:border-ink-muted hover:text-ink"
+                      ? "bg-ink text-canvas zine-shadow-sm"
+                      : "bg-surface text-ink hover:bg-acid"
                   }`}
                 >
                   {option.label}
@@ -283,21 +283,24 @@ export function EventFiltersBar({
 
           <div className="flex flex-wrap items-center gap-3">
             {typeof resultCount === "number" ? (
-              <span className="font-mono text-xs font-medium text-ink-muted">
+              <span className="font-mono text-xs font-bold uppercase text-ink-muted">
                 {resultCount} {resultCount === 1 ? "event" : "events"}
               </span>
             ) : null}
 
             {onSortChange ? (
               <div className="flex items-center gap-2">
-                <label htmlFor={sortSelectId} className="text-xs font-medium text-ink-muted">
+                <label
+                  htmlFor={sortSelectId}
+                  className="font-mono text-xs font-bold uppercase text-ink-muted"
+                >
                   Sort:
                 </label>
                 <select
                   id={sortSelectId}
                   value={sortBy}
                   onChange={(e) => onSortChange(e.target.value as EventSortOption)}
-                  className="rounded-xl border border-border-strong bg-canvas/60 px-3 py-1.5 text-xs font-semibold text-ink focus:border-accent cursor-pointer"
+                  className="border-2 border-ink bg-surface px-3 py-1.5 font-mono text-xs font-bold uppercase text-ink cursor-pointer"
                 >
                   <option value="date-asc">Date: Soonest</option>
                   <option value="price-asc">Price: Low to High</option>
