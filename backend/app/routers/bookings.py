@@ -2,12 +2,12 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Booking, Event, User
-from app.schemas import BookingCreate, BookingResponse
+from app.schemas import BookingCreate, BookingDetailResponse, BookingResponse
 
 router = APIRouter(prefix="/api", tags=["bookings"])
 
@@ -69,3 +69,21 @@ def book_event(
     db.commit()
     db.refresh(booking)
     return booking
+
+
+@router.get("/bookings/me", response_model=list[BookingDetailResponse])
+def get_my_bookings(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[Booking]:
+    """Return all bookings made by the currently logged-in user, newest first."""
+    return list(
+        db.execute(
+            select(Booking)
+            .options(joinedload(Booking.event))
+            .where(Booking.user_id == current_user.id)
+            .order_by(Booking.booked_at.desc(), Booking.id.desc())
+        )
+        .scalars()
+        .all()
+    )

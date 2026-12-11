@@ -192,3 +192,51 @@ def test_book_tickets_rejects_invalid_ticket_counts_without_changing_seats(
 
     db_session.refresh(event)
     assert event.seats_available == 10
+
+
+# --- GET /api/bookings/me ---
+
+
+def test_my_bookings_returns_only_current_users_bookings_with_event_details(
+    client,
+    db_session: Session,
+):
+    _alice, alice_headers = _create_user_with_headers(db_session, email="alice@example.com")
+    _bob, bob_headers = _create_user_with_headers(db_session, email="bob@example.com")
+
+    event_one = _seed_event(db_session, event_code="EVT-M1", name="Tech Conf", ticket_price=300.0)
+    event_two = _seed_event(db_session, event_code="EVT-M2", name="Jazz Night", ticket_price=700.0)
+
+    first = client.post(f"/api/events/{event_one.id}/book", json={"tickets": 2}, headers=alice_headers)
+    second = client.post(f"/api/events/{event_two.id}/book", json={"tickets": 1}, headers=alice_headers)
+    bob_booking = client.post(f"/api/events/{event_one.id}/book", json={"tickets": 3}, headers=bob_headers)
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert bob_booking.status_code == 201
+
+    response = client.get("/api/bookings/me", headers=alice_headers)
+
+    assert response.status_code == 200
+    bookings = response.json()
+    assert len(bookings) == 2
+    # Ordered newest-first
+    assert [b["id"] for b in bookings] == [second.json()["id"], first.json()["id"]]
+    assert bookings[0]["total_price"] == 700.0
+    assert bookings[0]["event"]["event_code"] == "EVT-M2"
+    assert bookings[0]["event"]["name"] == "Jazz Night"
+    assert bookings[1]["event"]["event_code"] == "EVT-M1"
+
+
+def test_my_bookings_returns_empty_list_when_user_has_none(client, db_session: Session):
+    _user, headers = _create_user_with_headers(db_session, email="empty@example.com")
+
+    response = client.get("/api/bookings/me", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_my_bookings_requires_authentication(client):
+    response = client.get("/api/bookings/me")
+
+    assert response.status_code == 401

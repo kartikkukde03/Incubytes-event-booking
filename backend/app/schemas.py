@@ -146,3 +146,9 @@ class BookingResponse(BaseModel):
     total_price: float
     booked_at: datetime
     status: str
+
+
+class BookingDetailResponse(BookingResponse):
+    """Booking record with nested event details for the user's bookings view."""
+
+    event: EventResponse
