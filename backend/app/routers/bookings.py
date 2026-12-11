@@ -87,3 +87,62 @@ def get_my_bookings(
         .scalars()
         .all()
     )
+
+
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingResponse)
+def cancel_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Booking:
+    """Cancel a confirmed booking owned by the current user before the event starts."""
+    booking = db.execute(
+        select(Booking)
+        .options(joinedload(Booking.event))
+        .where(Booking.id == booking_id)
+    ).scalar_one_or_none()
+    if booking is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booking not found",
+        )
+
+    if booking.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only cancel your own bookings",
+        )
+
+    if booking.status == "cancelled":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Booking is already cancelled",
+        )
+
+    if _ensure_utc(booking.event.event_datetime) <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot cancel a booking after the event has started",
+        )
+
+    # Conditional update prevents double-restoring seats on concurrent cancel calls.
+    updated = db.execute(
+        update(Booking)
+        .where(Booking.id == booking_id, Booking.status == "confirmed")
+        .values(status="cancelled")
+    )
+    if updated.rowcount == 0:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Booking is already cancelled",
+        )
+
+    db.execute(
+        update(Event)
+        .where(Event.id == booking.event_id)
+        .values(seats_available=Event.seats_available + booking.tickets)
+    )
+    db.commit()
+    db.refresh(booking)
+    return booking

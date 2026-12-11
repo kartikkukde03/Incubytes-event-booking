@@ -240,3 +240,125 @@ def test_my_bookings_requires_authentication(client):
     response = client.get("/api/bookings/me")
 
     assert response.status_code == 401
+
+
+# --- POST /api/bookings/{id}/cancel ---
+
+
+def test_cancel_booking_success_marks_cancelled_and_restores_seats(
+    client,
+    db_session: Session,
+):
+    _user, headers = _create_user_with_headers(db_session)
+    event = _seed_event(db_session, event_code="EVT-C1", seats_available=10)
+
+    book_res = client.post(f"/api/events/{event.id}/book", json={"tickets": 3}, headers=headers)
+    assert book_res.status_code == 201
+    booking_id = book_res.json()["id"]
+
+    cancel_res = client.post(f"/api/bookings/{booking_id}/cancel", headers=headers)
+
+    assert cancel_res.status_code == 200
+    assert cancel_res.json()["status"] == "cancelled"
+
+    db_session.refresh(event)
+    assert event.seats_available == 10
+
+    booking = db_session.execute(
+        select(Booking).where(Booking.id == booking_id)
+    ).scalar_one()
+    assert booking.status == "cancelled"
+
+
+def test_cancel_booking_requires_authentication(client):
+    response = client.post("/api/bookings/1/cancel")
+
+    assert response.status_code == 401
+
+
+def test_cancel_booking_nonexistent_returns_404(client, db_session: Session):
+    _user, headers = _create_user_with_headers(db_session)
+
+    response = client.post("/api/bookings/99999/cancel", headers=headers)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Booking not found"
+
+
+def test_cancel_booking_forbidden_for_other_user_even_admin(
+    client,
+    db_session: Session,
+):
+    _alice, alice_headers = _create_user_with_headers(db_session, email="alice@example.com")
+    _bob, bob_headers = _create_user_with_headers(db_session, email="bob@example.com")
+    _admin, admin_headers = _create_user_with_headers(
+        db_session,
+        email="admin@example.com",
+        role="admin",
+    )
+    event = _seed_event(db_session, event_code="EVT-C2", seats_available=10)
+
+    book_res = client.post(
+        f"/api/events/{event.id}/book",
+        json={"tickets": 3},
+        headers=alice_headers,
+    )
+    booking_id = book_res.json()["id"]
+
+    bob_res = client.post(f"/api/bookings/{booking_id}/cancel", headers=bob_headers)
+    admin_res = client.post(f"/api/bookings/{booking_id}/cancel", headers=admin_headers)
+
+    assert bob_res.status_code == 403
+    assert admin_res.status_code == 403
+    db_session.refresh(event)
+    assert event.seats_available == 7
+
+
+def test_cancel_booking_twice_is_rejected_without_double_restoring_seats(
+    client,
+    db_session: Session,
+):
+    _user, headers = _create_user_with_headers(db_session)
+    event = _seed_event(db_session, event_code="EVT-C3", seats_available=10)
+
+    book_res = client.post(f"/api/events/{event.id}/book", json={"tickets": 3}, headers=headers)
+    booking_id = book_res.json()["id"]
+
+    first_cancel = client.post(f"/api/bookings/{booking_id}/cancel", headers=headers)
+    assert first_cancel.status_code == 200
+
+    second_cancel = client.post(f"/api/bookings/{booking_id}/cancel", headers=headers)
+    assert second_cancel.status_code == 400
+    assert "already cancelled" in second_cancel.json()["detail"].lower()
+
+    db_session.refresh(event)
+    assert event.seats_available == 10
+
+
+def test_cancel_booking_after_event_started_is_rejected(client, db_session: Session):
+    user, headers = _create_user_with_headers(db_session)
+    past_event = _seed_event(
+        db_session,
+        event_code="EVT-C4",
+        days_offset=-1,
+        seats_available=5,
+    )
+    booking = Booking(
+        user_id=user.id,
+        event_id=past_event.id,
+        tickets=2,
+        total_price=900.0,
+        status="confirmed",
+    )
+    db_session.add(booking)
+    db_session.commit()
+    db_session.refresh(booking)
+
+    response = client.post(f"/api/bookings/{booking.id}/cancel", headers=headers)
+
+    assert response.status_code == 400
+    assert "started" in response.json()["detail"].lower()
+    db_session.refresh(booking)
+    db_session.refresh(past_event)
+    assert booking.status == "confirmed"
+    assert past_event.seats_available == 5
