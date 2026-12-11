@@ -213,3 +213,303 @@ def test_list_events_accessible_by_admin(client, db_session: Session):
 
     assert response.status_code == 200
     assert [e["event_code"] for e in response.json()] == ["EVT-UP"]
+
+
+# --- GET /api/events/search ---
+
+
+def test_search_events_requires_authentication(client):
+    response = client.get("/api/events/search", params={"name": "Tech"})
+
+    assert response.status_code == 401
+
+
+def test_search_events_by_name_and_venue_case_insensitive(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    _seed_event(
+        db_session,
+        event_code="EVT-S1",
+        name="Indie Rock Night",
+        venue="Mumbai Arena",
+        category="concert",
+        days_offset=5,
+        ticket_price=900.0,
+    )
+    _seed_event(
+        db_session,
+        event_code="EVT-S2",
+        name="Python Conference",
+        venue="Bengaluru Tech Park",
+        category="conference",
+        days_offset=8,
+        ticket_price=1500.0,
+    )
+
+    by_name = client.get("/api/events/search", params={"name": "rock"}, headers=user_headers)
+    assert by_name.status_code == 200
+    assert [e["event_code"] for e in by_name.json()] == ["EVT-S1"]
+
+    by_venue = client.get("/api/events/search", params={"venue": "bengaluru"}, headers=user_headers)
+    assert by_venue.status_code == 200
+    assert [e["event_code"] for e in by_venue.json()] == ["EVT-S2"]
+
+
+def test_search_events_by_category(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    _seed_event(db_session, event_code="EVT-C1", name="Derby Match", category="sports", days_offset=4)
+    _seed_event(db_session, event_code="EVT-C2", name="Hamlet", category="theatre", days_offset=6)
+
+    response = client.get("/api/events/search", params={"category": "SPORTS"}, headers=user_headers)
+
+    assert response.status_code == 200
+    assert [e["event_code"] for e in response.json()] == ["EVT-C1"]
+
+
+def test_search_events_by_date_range(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    _seed_event(db_session, event_code="EVT-D1", name="Soon Event", days_offset=2)
+    _seed_event(db_session, event_code="EVT-D2", name="Mid Event", days_offset=10)
+    _seed_event(db_session, event_code="EVT-D3", name="Far Event", days_offset=30)
+
+    now = datetime.now(timezone.utc)
+    start_date = (now + timedelta(days=5)).isoformat()
+    end_date = (now + timedelta(days=15)).isoformat()
+
+    response = client.get(
+        "/api/events/search",
+        params={"start_date": start_date, "end_date": end_date},
+        headers=user_headers,
+    )
+
+    assert response.status_code == 200
+    assert [e["event_code"] for e in response.json()] == ["EVT-D2"]
+
+
+def test_search_events_by_price_range_and_combined_filters(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    _seed_event(
+        db_session,
+        event_code="EVT-P1",
+        name="Budget Jazz",
+        category="concert",
+        ticket_price=300.0,
+        days_offset=3,
+    )
+    _seed_event(
+        db_session,
+        event_code="EVT-P2",
+        name="VIP Concert",
+        category="concert",
+        ticket_price=2500.0,
+        days_offset=4,
+    )
+    _seed_event(
+        db_session,
+        event_code="EVT-P3",
+        name="Mid Theatre",
+        category="theatre",
+        ticket_price=700.0,
+        days_offset=5,
+    )
+
+    response = client.get(
+        "/api/events/search",
+        params={"category": "concert", "min_price": 200, "max_price": 1000},
+        headers=user_headers,
+    )
+
+    assert response.status_code == 200
+    assert [e["event_code"] for e in response.json()] == ["EVT-P1"]
+
+
+def test_search_events_excludes_past_events(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    _seed_event(db_session, event_code="EVT-OLD", name="Jazz Past", category="concert", days_offset=-3)
+    _seed_event(db_session, event_code="EVT-NEW", name="Jazz Future", category="concert", days_offset=3)
+
+    response = client.get("/api/events/search", params={"name": "Jazz"}, headers=user_headers)
+
+    assert response.status_code == 200
+    assert [e["event_code"] for e in response.json()] == ["EVT-NEW"]
+
+
+# --- PUT /api/events/{id} ---
+
+
+def test_update_event_as_admin_succeeds(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    event = _seed_event(db_session, event_code="EVT-U1", name="Old Name", ticket_price=400.0)
+    new_time = _future_iso(14)
+
+    response = client.put(
+        f"/api/events/{event.id}",
+        json={
+            "event_code": "EVT-U1-NEW",
+            "name": "Updated Name",
+            "venue": "New Venue",
+            "category": "theatre",
+            "event_datetime": new_time,
+            "ticket_price": 650.0,
+            "seats_available": 200,
+        },
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == event.id
+    assert data["event_code"] == "EVT-U1-NEW"
+    assert data["name"] == "Updated Name"
+    assert data["venue"] == "New Venue"
+    assert data["category"] == "theatre"
+    assert data["ticket_price"] == 650.0
+    assert data["seats_available"] == 200
+
+
+def test_update_event_keeping_own_event_code_succeeds(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    event = _seed_event(db_session, event_code="EVT-SAME", name="Original")
+
+    response = client.put(
+        f"/api/events/{event.id}",
+        json={
+            "event_code": "EVT-SAME",
+            "name": "Renamed Event",
+            "venue": event.venue,
+            "category": event.category,
+            "event_datetime": _future_iso(10),
+            "ticket_price": 550.0,
+            "seats_available": 90,
+        },
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Renamed Event"
+    assert response.json()["event_code"] == "EVT-SAME"
+
+
+def test_update_event_rejects_duplicate_event_code(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    _seed_event(db_session, event_code="EVT-FIRST", name="First")
+    second = _seed_event(db_session, event_code="EVT-SECOND", name="Second")
+
+    response = client.put(
+        f"/api/events/{second.id}",
+        json={
+            "event_code": "evt-first",
+            "name": "Second Updated",
+            "venue": second.venue,
+            "category": second.category,
+            "event_datetime": _future_iso(10),
+            "ticket_price": 500.0,
+            "seats_available": 100,
+        },
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 409
+    assert "event code" in response.json()["detail"].lower()
+
+
+def test_update_event_forbidden_for_standard_user(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    event = _seed_event(db_session, event_code="EVT-U2", name="Protected Event")
+
+    response = client.put(
+        f"/api/events/{event.id}",
+        json={
+            "event_code": "EVT-U2",
+            "name": "Hacked",
+            "venue": event.venue,
+            "category": event.category,
+            "event_datetime": _future_iso(10),
+            "ticket_price": 1.0,
+            "seats_available": 1,
+        },
+        headers=user_headers,
+    )
+
+    assert response.status_code == 403
+
+
+def test_update_event_requires_authentication(client, db_session: Session):
+    event = _seed_event(db_session, event_code="EVT-U3", name="Protected Event")
+
+    response = client.put(
+        f"/api/events/{event.id}",
+        json={
+            "event_code": "EVT-U3",
+            "name": "Unauth",
+            "venue": event.venue,
+            "category": event.category,
+            "event_datetime": _future_iso(10),
+            "ticket_price": 100.0,
+            "seats_available": 10,
+        },
+    )
+
+    assert response.status_code == 401
+
+
+def test_update_nonexistent_event_returns_404(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+
+    response = client.put(
+        "/api/events/99999",
+        json={
+            "event_code": "EVT-404",
+            "name": "Missing",
+            "venue": "Nowhere",
+            "category": "concert",
+            "event_datetime": _future_iso(10),
+            "ticket_price": 100.0,
+            "seats_available": 10,
+        },
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+
+# --- DELETE /api/events/{id} ---
+
+
+def test_delete_event_as_admin_succeeds(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    event = _seed_event(db_session, event_code="EVT-DEL", name="To Delete")
+
+    response = client.delete(f"/api/events/{event.id}", headers=admin_headers)
+
+    assert response.status_code == 200
+    deleted = db_session.execute(
+        select(Event).where(Event.id == event.id)
+    ).scalar_one_or_none()
+    assert deleted is None
+
+
+def test_delete_event_forbidden_for_standard_user(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    event = _seed_event(db_session, event_code="EVT-DEL2", name="Protected")
+
+    response = client.delete(f"/api/events/{event.id}", headers=user_headers)
+
+    assert response.status_code == 403
+
+
+def test_delete_event_requires_authentication(client, db_session: Session):
+    event = _seed_event(db_session, event_code="EVT-DEL3", name="Protected")
+
+    response = client.delete(f"/api/events/{event.id}")
+
+    assert response.status_code == 401
+
+
+def test_delete_nonexistent_event_returns_404(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+
+    response = client.delete("/api/events/99999", headers=admin_headers)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"

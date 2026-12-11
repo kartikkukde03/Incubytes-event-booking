@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,6 +10,11 @@ from app.models import Event, User
 from app.schemas import EventCreate, EventResponse
 
 router = APIRouter(prefix="/api/events", tags=["events"])
+
+
+def _ensure_utc(value: datetime) -> datetime:
+    """Attach UTC timezone if a datetime is naive."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 @router.post(
@@ -40,6 +45,40 @@ def create_event(
     return event
 
 
+@router.get("/search", response_model=list[EventResponse])
+def search_events(
+    name: str | None = Query(default=None),
+    venue: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    start_date: datetime | None = Query(default=None),
+    end_date: datetime | None = Query(default=None),
+    min_price: float | None = Query(default=None, ge=0),
+    max_price: float | None = Query(default=None, ge=0),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+) -> list[Event]:
+    """Search upcoming events by name, venue, category, date range, or price range."""
+    now = datetime.now(timezone.utc)
+    query = select(Event).where(Event.event_datetime > now)
+
+    if name and name.strip():
+        query = query.where(Event.name.ilike(f"%{name.strip()}%"))
+    if venue and venue.strip():
+        query = query.where(Event.venue.ilike(f"%{venue.strip()}%"))
+    if category and category.strip():
+        query = query.where(func.lower(Event.category) == category.strip().lower())
+    if start_date is not None:
+        query = query.where(Event.event_datetime >= _ensure_utc(start_date))
+    if end_date is not None:
+        query = query.where(Event.event_datetime <= _ensure_utc(end_date))
+    if min_price is not None:
+        query = query.where(Event.ticket_price >= min_price)
+    if max_price is not None:
+        query = query.where(Event.ticket_price <= max_price)
+
+    return list(db.execute(query.order_by(Event.event_datetime.asc())).scalars().all())
+
+
 @router.get("", response_model=list[EventResponse])
 def list_upcoming_events(
     db: Session = Depends(get_db),
@@ -56,3 +95,40 @@ def list_upcoming_events(
         .scalars()
         .all()
     )
+
+
+@router.put("/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    payload: EventCreate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> Event:
+    """Update an event's details (Admin only) while enforcing unique event_code."""
+    event = db.execute(
+        select(Event).where(Event.id == event_id)
+    ).scalar_one_or_none()
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+
+    conflicting = db.execute(
+        select(Event).where(
+            Event.event_code == payload.event_code,
+            Event.id != event_id,
+        )
+    ).scalar_one_or_none()
+    if conflicting is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event code already exists",
+        )
+
+    for field, value in payload.model_dump().items():
+        setattr(event, field, value)
+
+    db.commit()
+    db.refresh(event)
+    return event
