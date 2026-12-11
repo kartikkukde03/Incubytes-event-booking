@@ -1,10 +1,11 @@
 import logging
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 import pytest
 
 from app.database import (
     create_db_engine,
+    create_tables,
     get_database_url,
     get_db,
     normalize_database_url,
@@ -94,3 +95,36 @@ def test_verify_database_connection_logs_error_and_raises_on_failure(
             verify_database_connection()
 
     assert any("database connection failed" in rec.message.lower() for rec in caplog.records)
+
+
+def test_create_tables_migrates_legacy_v1_events_schema_to_v2(tmp_path, monkeypatch):
+    db_file = tmp_path / "legacy_v1.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file}")
+    engine = create_db_engine(f"sqlite:///{db_file}")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE users (id INTEGER PRIMARY KEY, name VARCHAR(100), email VARCHAR(255), hashed_password VARCHAR(255), role VARCHAR(20), created_at DATETIME)"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE TABLE events (id INTEGER PRIMARY KEY, event_code VARCHAR(50), name VARCHAR(200), venue VARCHAR(200), category VARCHAR(50), event_datetime DATETIME, ticket_price FLOAT, seats_available INTEGER, created_at DATETIME)"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE TABLE bookings (id INTEGER PRIMARY KEY, user_id INTEGER, event_id INTEGER, tickets INTEGER, total_price FLOAT, booked_at DATETIME, status VARCHAR(20))"
+            )
+        )
+    engine.dispose()
+
+    create_tables()
+
+    new_engine = create_db_engine(f"sqlite:///{db_file}")
+    inspector = inspect(new_engine)
+    table_names = set(inspector.get_table_names())
+    assert {"users", "venues", "events", "bookings", "promo_codes"}.issubset(table_names)
+    event_cols = {col["name"] for col in inspector.get_columns("events")}
+    assert {"ticket_code", "venue_id", "ticket_price_inr", "total_tickets", "booked_tickets"}.issubset(event_cols)
+    new_engine.dispose()

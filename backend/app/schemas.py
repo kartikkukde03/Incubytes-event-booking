@@ -1,9 +1,18 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import re
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+VALID_CATEGORIES = {
+    "concert": "Concert",
+    "conference": "Conference",
+    "sports": "Sports",
+    "theatre": "Theatre",
+    "comedy": "Comedy",
+}
+EventCategoryLiteral = Literal["Concert", "Conference", "Sports", "Theatre", "Comedy"]
 
 
 def normalize_and_validate_email(value: str) -> str:
@@ -84,81 +93,160 @@ class TokenResponse(BaseModel):
     user: UserResponse
 
 
-class EventCreate(BaseModel):
-    """Request body schema for creating an event."""
-
-    event_code: str = Field(..., min_length=1, max_length=50)
-    name: str = Field(..., min_length=1, max_length=200)
-    venue: str = Field(..., min_length=1, max_length=200)
-    category: str = Field(..., min_length=1, max_length=50)
-    event_datetime: datetime
-    ticket_price: float = Field(..., ge=0)
-    seats_available: int = Field(..., ge=0)
-
-    @field_validator("event_code")
-    @classmethod
-    def normalize_event_code(cls, value: str) -> str:
-        return normalize_non_blank(value).upper()
-
-    @field_validator("name", "venue")
-    @classmethod
-    def validate_text_fields(cls, value: str) -> str:
-        return normalize_non_blank(value)
-
-    @field_validator("category")
-    @classmethod
-    def normalize_category(cls, value: str) -> str:
-        return normalize_non_blank(value).lower()
-
-    @field_validator("event_datetime")
-    @classmethod
-    def ensure_timezone(cls, value: datetime) -> datetime:
-        return ensure_utc(value)
-
-
-class EventResponse(BaseModel):
-    """Event data returned by the API."""
+class VenueResponse(BaseModel):
+    """Public venue data returned by the API."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    event_code: str
     name: str
-    venue: str
+    city: str
+    venue_type: str
+
+
+class EventCreate(BaseModel):
+    """Request body schema for creating or updating an event."""
+
+    ticket_code: str = Field(..., min_length=1, max_length=50)
+    title: str = Field(..., min_length=1, max_length=200)
+    subtitle: str = Field(default="", max_length=300)
+    category: EventCategoryLiteral
+    venue_id: StrictInt = Field(..., ge=1)
+    event_date: date
+    event_time: str = Field(..., min_length=1, max_length=30)
+    ticket_price_inr: StrictInt = Field(..., ge=0)
+    total_tickets: StrictInt = Field(..., ge=0)
+    is_featured: bool = False
+    banner_tag: str = Field(default="LIVE // ON SALE", min_length=1, max_length=120)
+
+    @field_validator("ticket_code")
+    @classmethod
+    def normalize_ticket_code(cls, value: str) -> str:
+        return normalize_non_blank(value).upper()
+
+    @field_validator("title", "event_time", "banner_tag")
+    @classmethod
+    def validate_required_text(cls, value: str) -> str:
+        return normalize_non_blank(value)
+
+    @field_validator("subtitle")
+    @classmethod
+    def clean_subtitle(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def normalize_category(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Category must be a string")
+        cleaned = value.strip().lower()
+        if cleaned not in VALID_CATEGORIES:
+            raise ValueError(
+                "Category must be one of: Concert, Conference, Sports, Theatre, Comedy"
+            )
+        return VALID_CATEGORIES[cleaned]
+
+
+class EventResponse(BaseModel):
+    """Event data returned by the API including nested venue and computed availability."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ticket_code: str
+    title: str
+    subtitle: str
     category: str
-    event_datetime: datetime
-    ticket_price: float
-    seats_available: int
+    venue_id: int
+    venue: VenueResponse
+    event_date: date
+    event_time: str
+    ticket_price_inr: int
+    total_tickets: int
+    booked_tickets: int
+    available_tickets: int
+    is_featured: bool
+    banner_tag: str
+    status: str
     created_at: datetime
 
 
+class EventsFeedResponse(BaseModel):
+    """Response payload for GET /api/events including counts and featured headliner."""
+
+    events: list[EventResponse]
+    category_counts: dict[str, int]
+    featured_event: EventResponse | None = None
+
+
 class AddSeatsRequest(BaseModel):
-    """Request body schema for adding seats to an event."""
+    """Request body schema for adding ticket capacity to an event."""
 
     seats: StrictInt = Field(..., ge=1)
 
 
 class BookingCreate(BaseModel):
-    """Request body schema for booking tickets to an event."""
+    """Request body schema for booking tickets by quantity (1-10)."""
 
-    tickets: StrictInt = Field(..., ge=1)
+    event_id: StrictInt = Field(..., ge=1)
+    quantity: StrictInt = Field(..., ge=1, le=10)
+    promo_code: str | None = None
+
+    @field_validator("promo_code")
+    @classmethod
+    def normalize_promo(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().upper()
+        return cleaned or None
 
 
 class BookingResponse(BaseModel):
-    """Booking record returned by the API."""
+    """Booking record returned after creation or cancellation."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    booking_ref: str
     user_id: int
     event_id: int
-    tickets: int
-    total_price: float
-    booked_at: datetime
+    quantity: int
+    unit_price_inr: int
+    promo_code_applied: str | None
+    discount_inr: int
+    convenience_fee_inr: int
+    total_paid_inr: int
     status: str
+    created_at: datetime
+    available_tickets: int | None = None
 
 
-class BookingDetailResponse(BookingResponse):
-    """Booking record with nested event details for the user's bookings view."""
+class BookingDetailResponse(BaseModel):
+    """Booking record with nested event and venue details for My Bookings."""
 
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    booking_ref: str
+    user_id: int
+    event_id: int
+    quantity: int
+    unit_price_inr: int
+    promo_code_applied: str | None
+    discount_inr: int
+    convenience_fee_inr: int
+    total_paid_inr: int
+    status: str
+    created_at: datetime
     event: EventResponse
+
+
+class PromoCodeResponse(BaseModel):
+    """Promo code metadata returned for checkout preview."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    discount_percent: int
+    max_discount_inr: int
+    is_active: bool

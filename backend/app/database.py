@@ -3,7 +3,7 @@ import logging
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 # Load environment variables from backend/.env if the file exists.
@@ -86,8 +86,28 @@ def verify_database_connection() -> None:
         raise
 
 
+def migrate_legacy_tables(engine: Engine) -> None:
+    """Drop legacy v1 event/booking tables when upgrading from event_code to v2 schema."""
+    inspector = inspect(engine)
+    table_names = set(inspector.get_table_names())
+    if "events" not in table_names:
+        return
+
+    event_cols = {col["name"] for col in inspector.get_columns("events")}
+    if "ticket_code" in event_cols and "venue_id" in event_cols:
+        return
+
+    logger.info("Detected legacy v1 events schema; migrating to v2 venue-agnostic schema")
+    with engine.begin() as connection:
+        if "bookings" in table_names:
+            connection.execute(text("DROP TABLE IF EXISTS bookings"))
+        connection.execute(text("DROP TABLE IF EXISTS events"))
+
+
 def create_tables() -> None:
-    """Create all registered ORM tables if they do not exist yet."""
+    """Migrate legacy tables if needed and ensure all v2 ORM tables exist."""
     import app.models  # noqa: F401  Ensure ORM models are registered on Base.metadata
 
-    Base.metadata.create_all(bind=get_engine())
+    engine = get_engine()
+    migrate_legacy_tables(engine)
+    Base.metadata.create_all(bind=engine)
