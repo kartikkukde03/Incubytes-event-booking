@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -120,3 +120,9 @@ class EventResponse(BaseModel):
     ticket_price: float
     seats_available: int
     created_at: datetime
+
+
+class AddSeatsRequest(BaseModel):
+    """Request body schema for adding seats to an event."""
+
+    seats: StrictInt = Field(..., ge=1)

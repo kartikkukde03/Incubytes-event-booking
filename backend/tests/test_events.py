@@ -513,3 +513,82 @@ def test_delete_nonexistent_event_returns_404(client, db_session: Session):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Event not found"
+
+
+# --- POST /api/events/{id}/add-seats ---
+
+
+def test_add_seats_as_admin_succeeds(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    event = _seed_event(
+        db_session,
+        event_code="EVT-SEAT1",
+        name="Concert",
+        seats_available=100,
+    )
+
+    response = client.post(
+        f"/api/events/{event.id}/add-seats",
+        json={"seats": 50},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["seats_available"] == 150
+    db_session.refresh(event)
+    assert event.seats_available == 150
+
+
+def test_add_seats_requires_authentication(client, db_session: Session):
+    event = _seed_event(db_session, event_code="EVT-SEAT2", name="Concert", seats_available=50)
+
+    response = client.post(
+        f"/api/events/{event.id}/add-seats",
+        json={"seats": 25},
+    )
+
+    assert response.status_code == 401
+
+
+def test_add_seats_forbidden_for_standard_user(client, db_session: Session):
+    user_headers = _make_auth_header(db_session, "user@example.com", "user")
+    event = _seed_event(db_session, event_code="EVT-SEAT3", name="Concert", seats_available=50)
+
+    response = client.post(
+        f"/api/events/{event.id}/add-seats",
+        json={"seats": 25},
+        headers=user_headers,
+    )
+
+    assert response.status_code == 403
+    db_session.refresh(event)
+    assert event.seats_available == 50
+
+
+def test_add_seats_nonexistent_event_returns_404(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+
+    response = client.post(
+        "/api/events/99999/add-seats",
+        json={"seats": 25},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+
+def test_add_seats_rejects_invalid_seat_counts(client, db_session: Session):
+    admin_headers = _make_auth_header(db_session, "admin@example.com", "admin")
+    event = _seed_event(db_session, event_code="EVT-SEAT4", name="Concert", seats_available=50)
+
+    for invalid_value in (0, -10, 2.5, True):
+        response = client.post(
+            f"/api/events/{event.id}/add-seats",
+            json={"seats": invalid_value},
+            headers=admin_headers,
+        )
+        assert response.status_code == 422
+
+    db_session.refresh(event)
+    assert event.seats_available == 50
