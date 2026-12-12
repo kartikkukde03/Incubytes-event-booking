@@ -1,4 +1,3 @@
-from datetime import date
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,6 +14,7 @@ from app.schemas import (
     EventBookRequest,
     PromoCodeResponse,
 )
+from app.time_utils import current_local_datetime, has_event_started
 
 router = APIRouter(prefix="/api", tags=["bookings"])
 
@@ -69,10 +69,10 @@ def _execute_booking(
             detail="Event not found",
         )
 
-    if event.event_date < date.today():
+    if has_event_started(event.event_date, event.event_time, current_local_datetime()):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot book tickets for a past event",
+            detail="Cannot book tickets for an event that has already started",
         )
 
     if event.status == "CANCELLED":
@@ -243,10 +243,14 @@ def cancel_booking(
             detail="Booking is already cancelled",
         )
 
-    if booking.event.event_date < date.today():
+    if has_event_started(
+        booking.event.event_date,
+        booking.event.event_time,
+        current_local_datetime(),
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot cancel a booking after the event date has passed",
+            detail="Cannot cancel a booking after the event has started",
         )
 
     updated = db.execute(

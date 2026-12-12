@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -285,3 +285,53 @@ def test_my_bookings_and_cancel_booking_restores_tickets_and_status(
 
     booking = db_session.execute(select(Booking).where(Booking.id == booking_id)).scalar_one()
     assert booking.status == "CANCELLED"
+
+
+def test_same_day_past_event_time_blocks_booking_and_cancellation(
+    client,
+    db_session: Session,
+    monkeypatch,
+):
+    import app.routers.bookings as bookings_router
+
+    _, headers = _create_user_with_headers(db_session, email="timecheck@example.com")
+    # Same-day event at 08:00 PM (20:00)
+    today_event = _seed_event(
+        db_session,
+        ticket_code="TIM-01",
+        days_offset=0,
+        total_tickets=10,
+    )
+
+    # At 19:00 local time (before 08:00 PM), booking succeeds
+    monkeypatch.setattr(
+        bookings_router,
+        "current_local_datetime",
+        lambda: datetime.combine(date.today(), datetime.min.time()).replace(hour=19, minute=0),
+    )
+    book_res = client.post(
+        f"/api/events/{today_event.id}/book",
+        json={"tickets": 2},
+        headers=headers,
+    )
+    assert book_res.status_code == 201
+    booking_id = book_res.json()["id"]
+
+    # At 20:30 local time (after 08:00 PM start), both new bookings and cancellations fail
+    monkeypatch.setattr(
+        bookings_router,
+        "current_local_datetime",
+        lambda: datetime.combine(date.today(), datetime.min.time()).replace(hour=20, minute=30),
+    )
+    late_book = client.post(
+        f"/api/events/{today_event.id}/book",
+        json={"tickets": 1},
+        headers=headers,
+    )
+    assert late_book.status_code == 400
+
+    late_cancel = client.post(
+        f"/api/bookings/{booking_id}/cancel",
+        headers=headers,
+    )
+    assert late_cancel.status_code == 400

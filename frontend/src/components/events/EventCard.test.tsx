@@ -67,12 +67,22 @@ describe("EventCard", () => {
     expect(screen.getByRole("button", { name: /Sold out/i })).toBeDisabled();
   });
 
-  it("disables booking button when event date has passed", () => {
-    render(
+  it("disables booking button when event date or same-day start time has passed", () => {
+    const { rerender } = render(
       <EventCard
         event={upcomingEvent}
         onBook={vi.fn()}
         now={new Date(2027, 7, 16)}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /Event ended/i })).toBeDisabled();
+
+    rerender(
+      <EventCard
+        event={upcomingEvent}
+        onBook={vi.fn()}
+        now={new Date(2027, 7, 15, 20, 30)}
       />,
     );
 

@@ -46,6 +46,73 @@ function parseDateOnlyLocal(dateStr: string): Date {
   return new Date(dateStr);
 }
 
+function parseEventDateTimeLocal(dateStr: string, eventTime?: string): Date {
+  const baseDate = parseDateOnlyLocal(dateStr);
+  if (Number.isNaN(baseDate.getTime())) {
+    return baseDate;
+  }
+
+  if (!eventTime?.trim()) {
+    return new Date(
+      baseDate.getFullYear(),
+      baseDate.getMonth(),
+      baseDate.getDate(),
+      23,
+      59,
+      59,
+    );
+  }
+
+  const trimmed = eventTime.trim();
+  const match12h = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(trimmed);
+  if (match12h) {
+    let hour = Number(match12h[1]);
+    const minute = Number(match12h[2]);
+    const meridiem = match12h[3].toUpperCase();
+    if (hour >= 1 && hour <= 12 && minute >= 0 && minute <= 59) {
+      if (meridiem === "AM") {
+        hour = hour === 12 ? 0 : hour;
+      } else if (hour !== 12) {
+        hour += 12;
+      }
+      return new Date(
+        baseDate.getFullYear(),
+        baseDate.getMonth(),
+        baseDate.getDate(),
+        hour,
+        minute,
+        0,
+      );
+    }
+  }
+
+  const match24h = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(trimmed);
+  if (match24h) {
+    const hour = Number(match24h[1]);
+    const minute = Number(match24h[2]);
+    const second = Number(match24h[3] ?? 0);
+    if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59) {
+      return new Date(
+        baseDate.getFullYear(),
+        baseDate.getMonth(),
+        baseDate.getDate(),
+        hour,
+        minute,
+        second,
+      );
+    }
+  }
+
+  return new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate(),
+    23,
+    59,
+    59,
+  );
+}
+
 export function toLocalIsoDateString(date: Date = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -92,7 +159,9 @@ export interface EventBookingState {
 }
 
 export function getEventBookingState(
-  event: Pick<EventItem, "event_date" | "available_tickets" | "status">,
+  event: Pick<EventItem, "event_date" | "available_tickets" | "status"> & {
+    event_time?: string;
+  },
   now: Date = new Date(),
 ): EventBookingState {
   if (event.status === "CANCELLED") {
@@ -104,8 +173,8 @@ export function getEventBookingState(
     };
   }
 
-  const todayStr = toLocalIsoDateString(now);
-  if (event.event_date < todayStr) {
+  const eventStart = parseEventDateTimeLocal(event.event_date, event.event_time);
+  if (!Number.isNaN(eventStart.getTime()) && eventStart <= now) {
     return {
       bookable: false,
       reason: "Event ended",
@@ -147,6 +216,13 @@ export function isBookingCancellable(
   if (booking.status !== "CONFIRMED") {
     return false;
   }
-  const todayStr = toLocalIsoDateString(now);
-  return booking.event.event_date >= todayStr;
+  const eventStart = parseEventDateTimeLocal(
+    booking.event.event_date,
+    booking.event.event_time,
+  );
+  if (Number.isNaN(eventStart.getTime())) {
+    const todayStr = toLocalIsoDateString(now);
+    return booking.event.event_date >= todayStr;
+  }
+  return eventStart > now;
 }

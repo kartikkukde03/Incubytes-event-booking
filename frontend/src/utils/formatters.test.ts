@@ -84,6 +84,16 @@ describe("formatters", () => {
       statusLabel: "Event ended",
       tone: "started",
     });
+
+    const sameDayBeforeStart = new Date(2027, 4, 20, 19, 30);
+    const sameDayAfterStart = new Date(2027, 4, 20, 20, 30);
+    expect(getEventBookingState(baseEvent, sameDayBeforeStart).bookable).toBe(true);
+    expect(getEventBookingState(baseEvent, sameDayAfterStart)).toEqual({
+      bookable: false,
+      reason: "Event ended",
+      statusLabel: "Event ended",
+      tone: "started",
+    });
   });
 
   it("permits cancellation only for CONFIRMED future/today bookings", () => {
@@ -111,5 +121,7 @@ describe("formatters", () => {
       false,
     );
     expect(isBookingCancellable(futureBooking, afterEvent)).toBe(false);
+    expect(isBookingCancellable(futureBooking, new Date(2027, 4, 20, 19, 30))).toBe(true);
+    expect(isBookingCancellable(futureBooking, new Date(2027, 4, 20, 20, 30))).toBe(false);
   });
 });
