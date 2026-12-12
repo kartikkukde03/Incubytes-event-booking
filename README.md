@@ -169,13 +169,20 @@ Covered frontend test files (`frontend/src/`):
 
 ## Application Screenshots
 
-> *Note: Local automated browser screenshot capture via Chrome DevTools MCP could not attach in this environment because Chrome remote debugging (`DevToolsActivePort`) was not enabled. Once captured, place PNG screenshots under `docs/screenshots/` and link them below:*
->
-> * `docs/screenshots/login.png` — Sign In & Registration view
-> * `docs/screenshots/events.png` — Events Discovery homepage, featured spotlight & multi-criteria filters
-> * `docs/screenshots/booking-modal.png` — Ticket quantity booking modal with live collector stub & promo preview
-> * `docs/screenshots/my-bookings.png` — My Bookings digital ticket vault & cancellation dialog
-> * `docs/screenshots/admin-console.png` — Admin Console for event CRUD & seat allocation
+### 1. Authentication — Sign In & Registration
+![Sign In and Registration View](docs/screenshots/login.PNG)
+
+### 2. Upcoming Events Discovery
+![Events Discovery Grid](docs/screenshots/events.PNG)
+
+### 3. Ticket Quantity Booking Modal & Collector Stub Preview
+![Ticket Booking Modal](docs/screenshots/booking_modal.PNG)
+
+### 4. My Bookings — Digital Ticket Vault & Cancellation
+![My Bookings Digital Ticket Vault](docs/screenshots/mybookings.PNG)
+
+### 5. Admin Console — Event Management & Seat Allocation
+![Admin Console](docs/screenshots/admin-console.PNG)
 
 ---
 
