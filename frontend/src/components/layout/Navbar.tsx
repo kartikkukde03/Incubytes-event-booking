@@ -98,10 +98,12 @@ export function Navbar() {
             </nav>
 
             <div className="hidden items-center gap-2.5 md:flex">
-              <Button variant="acid" size="sm" onClick={handleHostClick}>
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Host Event</span>
-              </Button>
+              {isAdmin ? (
+                <Button variant="acid" size="sm" onClick={handleHostClick}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Host Event</span>
+                </Button>
+              ) : null}
 
               <div className="flex items-center gap-2.5 border-2 border-ink bg-ink px-3 py-1.5 text-canvas">
                 <span
@@ -190,12 +192,14 @@ export function Navbar() {
             ) : null}
           </nav>
 
-          <div className="mt-3">
-            <Button variant="acid" size="sm" className="w-full" onClick={handleHostClick}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Host Event</span>
-            </Button>
-          </div>
+          {isAdmin ? (
+            <div className="mt-3">
+              <Button variant="acid" size="sm" className="w-full" onClick={handleHostClick}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Host Event</span>
+              </Button>
+            </div>
+          ) : null}
 
           <div className="mt-4 flex items-center justify-between border-t-2 border-ink/20 pt-4">
             <div className="flex items-center gap-2">

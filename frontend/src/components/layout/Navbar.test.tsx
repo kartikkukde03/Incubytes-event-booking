@@ -26,7 +26,7 @@ describe("Navbar", () => {
     expect(screen.queryByRole("link", { name: "My Bookings" })).not.toBeInTheDocument();
   });
 
-  it("hides Admin link for standard users, shows Host Event, and shows Admin for admins", () => {
+  it("hides Admin link and Host Event for standard users, and shows them for admins", () => {
     localStorage.setItem(
       "stagepass_auth",
       JSON.stringify({
@@ -53,7 +53,7 @@ describe("Navbar", () => {
 
     expect(screen.getByRole("link", { name: "Events" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "My Bookings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Host Event" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Host Event" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
     unmount();
 
@@ -82,6 +82,7 @@ describe("Navbar", () => {
     );
 
     expect(screen.getByRole("link", { name: "Admin" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Host Event" })).toBeInTheDocument();
     expect(screen.getByText("Grace")).toBeInTheDocument();
   });
 });

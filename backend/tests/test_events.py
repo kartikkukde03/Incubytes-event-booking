@@ -156,11 +156,12 @@ def test_list_events_returns_feed_with_counts_featured_and_filters(
     assert [e["ticket_code"] for e in by_price.json()["events"]] == ["ZK-0209", "DDJ-0032"]
 
 
-def test_create_event_succeeds_and_validates_duplicates_and_venue(
+def test_create_event_requires_admin_and_validates_duplicates_and_venue(
     client,
     db_session: Session,
 ):
     user_headers = _make_auth_header(db_session, "host@example.com", "user")
+    admin_headers = _make_auth_header(db_session, "adminhost@example.com", "admin")
     venue = _seed_venue(db_session, name="Suresh Bhat Auditorium", city="Nagpur")
 
     payload = {
@@ -177,7 +178,10 @@ def test_create_event_succeeds_and_validates_duplicates_and_venue(
         "banner_tag": "NAGPUR // ACOUSTIC SET",
     }
 
-    res = client.post("/api/events", json=payload, headers=user_headers)
+    forbidden = client.post("/api/events", json=payload, headers=user_headers)
+    assert forbidden.status_code == 403
+
+    res = client.post("/api/events", json=payload, headers=admin_headers)
     assert res.status_code == 201
     created = res.json()
     assert created["ticket_code"] == "AJ-0515"
@@ -186,13 +190,13 @@ def test_create_event_succeeds_and_validates_duplicates_and_venue(
     assert created["venue"]["city"] == "Nagpur"
     assert created["status"] == "ACTIVE"
 
-    dup = client.post("/api/events", json=payload, headers=user_headers)
+    dup = client.post("/api/events", json=payload, headers=admin_headers)
     assert dup.status_code == 409
 
     bad_venue = client.post(
         "/api/events",
         json={**payload, "ticket_code": "AJ-0516", "venue_id": 99999},
-        headers=user_headers,
+        headers=admin_headers,
     )
     assert bad_venue.status_code == 404
 

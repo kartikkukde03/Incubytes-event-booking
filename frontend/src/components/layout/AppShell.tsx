@@ -7,7 +7,7 @@ import { HostEventModal } from "../events/HostEventModal";
 import { Navbar } from "./Navbar";
 
 export function AppShell() {
-  const { token, isAuthenticated } = useAuth();
+  const { token, isAuthenticated, isAdmin } = useAuth();
   const {
     hostModalOpen,
     closeHostModal,
@@ -79,16 +79,18 @@ export function AppShell() {
         </div>
       </footer>
 
-      <HostEventModal
-        open={hostModalOpen}
-        token={token}
-        onClose={closeHostModal}
-        onCreated={(created) => {
-          bumpFeedVersion();
-          notify(`Published "${created.title}" (${created.ticket_code}).`, "success");
-          navigate("/");
-        }}
-      />
+      {isAdmin ? (
+        <HostEventModal
+          open={hostModalOpen}
+          token={token}
+          onClose={closeHostModal}
+          onCreated={(created) => {
+            bumpFeedVersion();
+            notify(`Published "${created.title}" (${created.ticket_code}).`, "success");
+            navigate("/");
+          }}
+        />
+      ) : null}
     </div>
   );
 }

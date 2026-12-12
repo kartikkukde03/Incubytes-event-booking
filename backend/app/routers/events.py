@@ -145,9 +145,9 @@ def list_events(
 def create_event(
     payload: EventCreate,
     db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
+    _admin: User = Depends(require_admin),
 ) -> Event:
-    """Create a new event via Host Event or Admin console."""
+    """Create a new event (Admin only)."""
     _get_venue_or_404(db, payload.venue_id)
 
     existing = db.execute(
