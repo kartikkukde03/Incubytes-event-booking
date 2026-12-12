@@ -263,10 +263,10 @@ def test_my_bookings_and_cancel_booking_restores_tickets_and_status(
     assert me_list[0]["event"]["venue"]["city"] == "Mumbai"
 
     # Bob cannot cancel Alice's booking
-    assert client.patch(f"/api/bookings/{booking_id}/cancel", headers=bob_headers).status_code == 403
+    assert client.post(f"/api/bookings/{booking_id}/cancel", headers=bob_headers).status_code == 403
 
-    # Alice cancels -> restores 4 tickets and reactivates SOLD_OUT -> ACTIVE
-    cancel_res = client.patch(f"/api/bookings/{booking_id}/cancel", headers=alice_headers)
+    # Alice cancels via POST -> restores 4 tickets and reactivates SOLD_OUT -> ACTIVE
+    cancel_res = client.post(f"/api/bookings/{booking_id}/cancel", headers=alice_headers)
     assert cancel_res.status_code == 200
     assert cancel_res.json()["status"] == "CANCELLED"
     assert cancel_res.json()["available_tickets"] == 4
@@ -275,7 +275,10 @@ def test_my_bookings_and_cancel_booking_restores_tickets_and_status(
     assert event.booked_tickets == 0
     assert event.status == "ACTIVE"
 
-    # Double cancel rejected
+    # Double cancel rejected (both POST and PATCH)
+    assert (
+        client.post(f"/api/bookings/{booking_id}/cancel", headers=alice_headers).status_code == 400
+    )
     assert (
         client.patch(f"/api/bookings/{booking_id}/cancel", headers=alice_headers).status_code == 400
     )

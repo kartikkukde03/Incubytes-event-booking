@@ -208,6 +208,7 @@ def get_my_bookings(
     )
 
 
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingResponse)
 @router.patch("/bookings/{booking_id}/cancel", response_model=BookingResponse)
 def cancel_booking(
     booking_id: int,

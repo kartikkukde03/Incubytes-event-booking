@@ -122,7 +122,7 @@ describe("MyBookingsPage", () => {
     localStorage.clear();
   });
 
-  it("loads bookings, filters by status tabs, and cancels via PATCH /api/bookings/:id/cancel", async () => {
+  it("loads bookings, filters by status tabs, and cancels via POST /api/bookings/:id/cancel", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
       .fn()
@@ -175,7 +175,7 @@ describe("MyBookingsPage", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/bookings/11/cancel",
-        expect.objectContaining({ method: "PATCH" }),
+        expect.objectContaining({ method: "POST" }),
       );
     });
     expect(screen.getByText(/No confirmed bookings/i)).toBeInTheDocument();

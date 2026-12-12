@@ -43,7 +43,7 @@ export function getMyBookings(token: string): Promise<BookingDetailItem[]> {
 
 export function cancelBooking(token: string, bookingId: number): Promise<BookingItem> {
   return apiRequest<BookingItem>(`/api/bookings/${bookingId}/cancel`, {
-    method: "PATCH",
+    method: "POST",
     token,
   });
 }
