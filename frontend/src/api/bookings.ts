@@ -2,6 +2,7 @@ import type {
   BookingCreateRequest,
   BookingDetailItem,
   BookingItem,
+  EventBookRequest,
   PromoCodeItem,
 } from "../types/api";
 import { apiRequest } from "./client";
@@ -11,6 +12,18 @@ export function validatePromoCode(token: string, code: string): Promise<PromoCod
     `/api/promo-codes/${encodeURIComponent(code.trim().toUpperCase())}`,
     { token },
   );
+}
+
+export function bookEventTickets(
+  token: string,
+  eventId: number,
+  payload: EventBookRequest,
+): Promise<BookingItem> {
+  return apiRequest<BookingItem>(`/api/events/${eventId}/book`, {
+    method: "POST",
+    token,
+    body: payload,
+  });
 }
 
 export function createBooking(

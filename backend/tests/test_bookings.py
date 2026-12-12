@@ -103,7 +103,7 @@ def test_validate_promo_code_endpoint(client, db_session: Session):
     assert client.get("/api/promo-codes/MISSING", headers=headers).status_code == 404
 
 
-def test_book_tickets_with_promo_and_convenience_fee_calculates_inr_totals(
+def test_book_tickets_with_promo_and_zero_fee_calculates_exact_inr_totals(
     client,
     db_session: Session,
 ):
@@ -111,7 +111,7 @@ def test_book_tickets_with_promo_and_convenience_fee_calculates_inr_totals(
     event = _seed_event(db_session, ticket_price_inr=2000, total_tickets=10, booked_tickets=0)
     _seed_promo(db_session, code="STAGE10", discount_percent=10, max_discount_inr=500)
 
-    # 3 * 2000 = 6000 subtotal; 10% = 600 capped at max 500 discount; 5% fee = 300; total = 5800
+    # 3 * 2000 = 6000 subtotal; 10% = 600 capped at max 500 discount; 0 fee; total = 5500
     response = client.post(
         "/api/bookings",
         json={"event_id": event.id, "quantity": 3, "promo_code": "stage10"},
@@ -127,14 +127,42 @@ def test_book_tickets_with_promo_and_convenience_fee_calculates_inr_totals(
     assert data["unit_price_inr"] == 2000
     assert data["promo_code_applied"] == "STAGE10"
     assert data["discount_inr"] == 500
-    assert data["convenience_fee_inr"] == 300
-    assert data["total_paid_inr"] == 5800
+    assert data["convenience_fee_inr"] == 0
+    assert data["total_paid_inr"] == 5500
     assert data["available_tickets"] == 7
     assert data["status"] == "CONFIRMED"
 
     db_session.refresh(event)
     assert event.booked_tickets == 3
     assert event.available_tickets == 7
+
+
+def test_book_tickets_via_event_route_supports_more_than_ten_and_exact_total(
+    client,
+    db_session: Session,
+):
+    _, headers = _create_user_with_headers(db_session, email="bulk@example.com")
+    event = _seed_event(db_session, ticket_code="BLK-12", ticket_price_inr=500, total_tickets=20)
+
+    res = client.post(
+        f"/api/events/{event.id}/book",
+        json={"tickets": 12},
+        headers=headers,
+    )
+    assert res.status_code == 201
+    data = res.json()
+    assert data["quantity"] == 12
+    assert data["convenience_fee_inr"] == 0
+    assert data["total_paid_inr"] == 6000
+    assert data["available_tickets"] == 8
+
+    for bad_qty in (0, -1, 1.5, True):
+        bad = client.post(
+            f"/api/events/{event.id}/book",
+            json={"tickets": bad_qty},
+            headers=headers,
+        )
+        assert bad.status_code == 422
 
 
 def test_book_tickets_marks_sold_out_when_last_ticket_booked_and_blocks_oversell(
@@ -167,7 +195,7 @@ def test_book_tickets_marks_sold_out_when_last_ticket_booked_and_blocks_oversell
     assert event.status == "SOLD_OUT"
 
 
-def test_book_tickets_enforces_1_to_10_quantity_and_rejects_past_or_invalid_promo(
+def test_book_tickets_validates_positive_integer_and_rejects_past_or_invalid_promo(
     client,
     db_session: Session,
 ):
@@ -175,13 +203,21 @@ def test_book_tickets_enforces_1_to_10_quantity_and_rejects_past_or_invalid_prom
     future_event = _seed_event(db_session, ticket_code="FUT-1", total_tickets=50)
     past_event = _seed_event(db_session, ticket_code="PST-1", days_offset=-1, total_tickets=50)
 
-    for bad_qty in (0, -1, 11, 1.5, True):
+    for bad_qty in (0, -1, 1.5, True):
         res = client.post(
             "/api/bookings",
             json={"event_id": future_event.id, "quantity": bad_qty},
             headers=headers,
         )
         assert res.status_code == 422
+
+    bulk_res = client.post(
+        "/api/bookings",
+        json={"event_id": future_event.id, "quantity": 11},
+        headers=headers,
+    )
+    assert bulk_res.status_code == 201
+    assert bulk_res.json()["available_tickets"] == 39
 
     past_res = client.post(
         "/api/bookings",

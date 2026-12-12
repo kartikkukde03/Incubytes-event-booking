@@ -1,7 +1,7 @@
 import { CheckCircle2, MapPin, Minus, Plus, Ticket } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { createBooking, validatePromoCode } from "../../api/bookings";
+import { bookEventTickets, validatePromoCode } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import type { BookingItem, EventItem, PromoCodeItem } from "../../types/api";
 import { formatCurrency, formatEventDate } from "../../utils/formatters";
@@ -51,7 +51,7 @@ export function BookingModal({
     return null;
   }
 
-  const maxQuantity = Math.max(1, Math.min(10, event.available_tickets));
+  const maxQuantity = Math.max(1, event.available_tickets);
   const dateParts = formatEventDate(event.event_date, event.event_time);
 
   const subtotal = event.ticket_price_inr * quantity;
@@ -61,8 +61,7 @@ export function BookingModal({
         appliedPromo.max_discount_inr,
       )
     : 0;
-  const convenienceFeeInr = Math.round(subtotal * 0.05);
-  const totalDueInr = Math.max(0, subtotal - discountInr + convenienceFeeInr);
+  const totalDueInr = Math.max(0, subtotal - discountInr);
 
   const updateQuantity = (nextValue: number) => {
     if (Number.isNaN(nextValue)) {
@@ -120,9 +119,8 @@ export function BookingModal({
     setIsSubmitting(true);
     setError(null);
     try {
-      const booking = await createBooking(token, {
-        event_id: event.id,
-        quantity,
+      const booking = await bookEventTickets(token, event.id, {
+        tickets: quantity,
         promo_code: appliedPromo?.code ?? null,
       });
       setConfirmedBooking(booking);
@@ -238,7 +236,7 @@ export function BookingModal({
                   htmlFor={quantityInputId}
                   className="block font-mono text-xs font-bold uppercase tracking-wider text-ink"
                 >
-                  Select Ticket Quantity (Max {maxQuantity} per order)
+                  Select Ticket Quantity (Up to {maxQuantity} available)
                 </label>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -336,7 +334,7 @@ export function BookingModal({
             </div>
 
             <p className="border-t border-ink/15 pt-3 font-mono text-[11px] text-ink-muted">
-              Unit rate: {formatCurrency(event.ticket_price_inr)} each • 5% box office fee applies
+              Unit rate: {formatCurrency(event.ticket_price_inr)} each • No box office surcharge
             </p>
           </div>
 
@@ -381,7 +379,6 @@ export function BookingModal({
                     {discountInr > 0 ? (
                       <div className="text-acid">DISCOUNT: -{formatCurrency(discountInr)}</div>
                     ) : null}
-                    <div>FEE (5%): {formatCurrency(convenienceFeeInr)}</div>
                   </div>
 
                   <div className="text-right font-mono">

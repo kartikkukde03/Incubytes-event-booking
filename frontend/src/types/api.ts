@@ -98,6 +98,11 @@ export interface BookingCreateRequest {
   promo_code?: string | null;
 }
 
+export interface EventBookRequest {
+  tickets: number;
+  promo_code?: string | null;
+}
+
 export interface BookingItem {
   id: number;
   booking_ref: string;

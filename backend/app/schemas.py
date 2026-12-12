@@ -185,20 +185,36 @@ class AddSeatsRequest(BaseModel):
     seats: StrictInt = Field(..., ge=1)
 
 
+def _clean_optional_promo(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip().upper()
+    return cleaned or None
+
+
 class BookingCreate(BaseModel):
-    """Request body schema for booking tickets by quantity (1-10)."""
+    """Request body schema for booking tickets by quantity (>= 1)."""
 
     event_id: StrictInt = Field(..., ge=1)
-    quantity: StrictInt = Field(..., ge=1, le=10)
+    quantity: StrictInt = Field(..., ge=1)
     promo_code: str | None = None
 
     @field_validator("promo_code")
     @classmethod
     def normalize_promo(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        cleaned = value.strip().upper()
-        return cleaned or None
+        return _clean_optional_promo(value)
+
+
+class EventBookRequest(BaseModel):
+    """Request body schema for POST /api/events/{event_id}/book."""
+
+    tickets: StrictInt = Field(..., ge=1)
+    promo_code: str | None = None
+
+    @field_validator("promo_code")
+    @classmethod
+    def normalize_promo(cls, value: str | None) -> str | None:
+        return _clean_optional_promo(value)
 
 
 class BookingResponse(BaseModel):

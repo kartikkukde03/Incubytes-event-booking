@@ -195,7 +195,7 @@ describe("EventsPage", () => {
           }),
         );
       }
-      if (url === "/api/bookings") {
+      if (url === "/api/events/1/book") {
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -207,8 +207,8 @@ describe("EventsPage", () => {
               unit_price_inr: 3499,
               promo_code_applied: null,
               discount_inr: 0,
-              convenience_fee_inr: 525,
-              total_paid_inr: 11022,
+              convenience_fee_inr: 0,
+              total_paid_inr: 10497,
               status: "CONFIRMED",
               created_at: "2026-12-11T12:00:00Z",
               available_tickets: 33,

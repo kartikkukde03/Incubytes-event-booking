@@ -12,6 +12,7 @@ from app.schemas import (
     BookingCreate,
     BookingDetailResponse,
     BookingResponse,
+    EventBookRequest,
     PromoCodeResponse,
 )
 
@@ -52,20 +53,16 @@ def validate_promo_code(
     return promo
 
 
-@router.post(
-    "/bookings",
-    response_model=BookingResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_booking(
-    payload: BookingCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+def _execute_booking(
+    db: Session,
+    current_user: User,
+    *,
+    event_id: int,
+    quantity: int,
+    promo_code: str | None = None,
 ) -> BookingResponse:
-    """Book event tickets by quantity (1-10) using an atomic DB counter guard."""
-    event = db.execute(
-        select(Event).where(Event.id == payload.event_id)
-    ).scalar_one_or_none()
+    """Book event tickets (>= 1) using an atomic DB counter guard."""
+    event = db.execute(select(Event).where(Event.id == event_id)).scalar_one_or_none()
     if event is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -86,12 +83,12 @@ def create_booking(
 
     promo_applied: str | None = None
     discount_inr = 0
-    subtotal = event.ticket_price_inr * payload.quantity
+    subtotal = event.ticket_price_inr * quantity
 
-    if payload.promo_code:
+    if promo_code:
         promo = db.execute(
             select(PromoCode).where(
-                PromoCode.code == payload.promo_code,
+                PromoCode.code == promo_code,
                 PromoCode.is_active.is_(True),
             )
         ).scalar_one_or_none()
@@ -108,14 +105,14 @@ def create_booking(
     result = db.execute(
         update(Event)
         .where(
-            Event.id == payload.event_id,
+            Event.id == event_id,
             Event.status == "ACTIVE",
-            (Event.total_tickets - Event.booked_tickets) >= payload.quantity,
+            (Event.total_tickets - Event.booked_tickets) >= quantity,
         )
         .values(
-            booked_tickets=Event.booked_tickets + payload.quantity,
+            booked_tickets=Event.booked_tickets + quantity,
             status=case(
-                (Event.booked_tickets + payload.quantity >= Event.total_tickets, "SOLD_OUT"),
+                (Event.booked_tickets + quantity >= Event.total_tickets, "SOLD_OUT"),
                 else_="ACTIVE",
             ),
         )
@@ -127,14 +124,14 @@ def create_booking(
             detail="Not enough tickets left for this event",
         )
 
-    convenience_fee_inr = round(subtotal * 0.05)
-    total_paid_inr = max(0, subtotal - discount_inr + convenience_fee_inr)
+    convenience_fee_inr = 0
+    total_paid_inr = max(0, subtotal - discount_inr)
 
     booking = Booking(
         booking_ref=_generate_booking_ref(db),
         user_id=current_user.id,
         event_id=event.id,
-        quantity=payload.quantity,
+        quantity=quantity,
         unit_price_inr=event.ticket_price_inr,
         promo_code_applied=promo_applied,
         discount_inr=discount_inr,
@@ -150,6 +147,47 @@ def create_booking(
     response = BookingResponse.model_validate(booking)
     response.available_tickets = event.available_tickets
     return response
+
+
+@router.post(
+    "/events/{event_id}/book",
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def book_event_tickets(
+    event_id: int,
+    payload: EventBookRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BookingResponse:
+    """Book N whole tickets (>= 1) for an event using { tickets }."""
+    return _execute_booking(
+        db,
+        current_user,
+        event_id=event_id,
+        quantity=payload.tickets,
+        promo_code=payload.promo_code,
+    )
+
+
+@router.post(
+    "/bookings",
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_booking(
+    payload: BookingCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BookingResponse:
+    """Book event tickets by quantity (>= 1) using an atomic DB counter guard."""
+    return _execute_booking(
+        db,
+        current_user,
+        event_id=payload.event_id,
+        quantity=payload.quantity,
+        promo_code=payload.promo_code,
+    )
 
 
 @router.get("/bookings/me", response_model=list[BookingDetailResponse])
