@@ -156,6 +156,66 @@ def test_list_events_returns_feed_with_counts_featured_and_filters(
     assert [e["ticket_code"] for e in by_price.json()["events"]] == ["ZK-0209", "DDJ-0032"]
 
 
+def test_search_events_supports_name_venue_category_date_range_and_price_range(
+    client,
+    db_session: Session,
+):
+    user_headers = _make_auth_header(db_session, "search@example.com", "user")
+    stadium = _seed_venue(db_session, name="DY Patil Stadium", city="Mumbai")
+    hall = _seed_venue(db_session, name="Jio World Convention Centre", city="Bengaluru")
+
+    _seed_event(
+        db_session,
+        venue=stadium,
+        ticket_code="CON-1",
+        title="Indie Rock Live",
+        category="Concert",
+        days_offset=3,
+        ticket_price_inr=900,
+    )
+    _seed_event(
+        db_session,
+        venue=stadium,
+        ticket_code="CON-2",
+        title="Symphony Gala",
+        category="Concert",
+        days_offset=10,
+        ticket_price_inr=2500,
+    )
+    _seed_event(
+        db_session,
+        venue=hall,
+        ticket_code="CONF-1",
+        title="AI Systems Summit",
+        category="Conference",
+        days_offset=20,
+        ticket_price_inr=1800,
+    )
+
+    # /api/events/search endpoint with date range + price range
+    res = client.get(
+        "/api/events/search",
+        params={
+            "start_date": _future_date(5).isoformat(),
+            "end_date": _future_date(15).isoformat(),
+            "min_price": 2000,
+            "max_price": 3000,
+        },
+        headers=user_headers,
+    )
+    assert res.status_code == 200
+    assert [e["ticket_code"] for e in res.json()["events"]] == ["CON-2"]
+
+    # name + venue text + category filters on /api/events/search
+    by_name_venue = client.get(
+        "/api/events/search",
+        params={"name": "summit", "venue": "Bengaluru", "category": "Conference"},
+        headers=user_headers,
+    )
+    assert by_name_venue.status_code == 200
+    assert [e["ticket_code"] for e in by_name_venue.json()["events"]] == ["CONF-1"]
+
+
 def test_create_event_requires_admin_and_validates_duplicates_and_venue(
     client,
     db_session: Session,

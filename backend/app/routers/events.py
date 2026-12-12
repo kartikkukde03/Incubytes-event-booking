@@ -46,17 +46,21 @@ def _get_venue_or_404(db: Session, venue_id: int) -> Venue:
     return venue
 
 
-@router.get("", response_model=EventsFeedResponse)
-def list_events(
-    search: str | None = Query(default=None),
-    venue_id: int | None = Query(default=None, ge=1),
-    category: str | None = Query(default=None),
-    max_price: int | None = Query(default=None, ge=0),
-    sort: str | None = Query(default=None),
-    db: Session = Depends(get_db),
-    _current_user: User = Depends(get_current_user),
+def _build_events_feed(
+    *,
+    db: Session,
+    search: str | None = None,
+    name: str | None = None,
+    venue_id: int | None = None,
+    venue: str | None = None,
+    category: str | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    min_price: int | None = None,
+    max_price: int | None = None,
+    sort: str | None = None,
 ) -> EventsFeedResponse:
-    """List upcoming events with nested venue, category counts, and featured headliner."""
+    """Query upcoming events with search/filter criteria, category counts, and featured headliner."""
     today = date.today()
     base_upcoming = list(
         db.execute(
@@ -90,8 +94,9 @@ def list_events(
         .where(Event.event_date >= today, Event.status != "CANCELLED")
     )
 
-    if search and search.strip():
-        term = f"%{search.strip()}%"
+    effective_search = (search or name or "").strip()
+    if effective_search:
+        term = f"%{effective_search}%"
         query = query.where(
             or_(
                 Event.title.ilike(term),
@@ -105,8 +110,21 @@ def list_events(
     if venue_id is not None:
         query = query.where(Event.venue_id == venue_id)
 
+    if venue and venue.strip():
+        venue_term = f"%{venue.strip()}%"
+        query = query.where(or_(Venue.name.ilike(venue_term), Venue.city.ilike(venue_term)))
+
     if category and category.strip() and category.strip().lower() != "all":
         query = query.where(func.lower(Event.category) == category.strip().lower())
+
+    if start_date is not None:
+        query = query.where(Event.event_date >= start_date)
+
+    if end_date is not None:
+        query = query.where(Event.event_date <= end_date)
+
+    if min_price is not None:
+        query = query.where(Event.ticket_price_inr >= min_price)
 
     if max_price is not None:
         query = query.where(Event.ticket_price_inr <= max_price)
@@ -134,6 +152,68 @@ def list_events(
             if featured_event is not None
             else None
         ),
+    )
+
+
+@router.get("", response_model=EventsFeedResponse)
+def list_events(
+    search: str | None = Query(default=None),
+    name: str | None = Query(default=None),
+    venue_id: int | None = Query(default=None, ge=1),
+    venue: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    min_price: int | None = Query(default=None, ge=0),
+    max_price: int | None = Query(default=None, ge=0),
+    sort: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+) -> EventsFeedResponse:
+    """List upcoming events with nested venue, category counts, and featured headliner."""
+    return _build_events_feed(
+        db=db,
+        search=search,
+        name=name,
+        venue_id=venue_id,
+        venue=venue,
+        category=category,
+        start_date=start_date,
+        end_date=end_date,
+        min_price=min_price,
+        max_price=max_price,
+        sort=sort,
+    )
+
+
+@router.get("/search", response_model=EventsFeedResponse)
+def search_events(
+    search: str | None = Query(default=None),
+    name: str | None = Query(default=None),
+    venue_id: int | None = Query(default=None, ge=1),
+    venue: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    min_price: int | None = Query(default=None, ge=0),
+    max_price: int | None = Query(default=None, ge=0),
+    sort: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+) -> EventsFeedResponse:
+    """Search upcoming events by name, venue, category, date range, and price range."""
+    return _build_events_feed(
+        db=db,
+        search=search,
+        name=name,
+        venue_id=venue_id,
+        venue=venue,
+        category=category,
+        start_date=start_date,
+        end_date=end_date,
+        min_price=min_price,
+        max_price=max_price,
+        sort=sort,
     )
 
 

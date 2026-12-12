@@ -11,6 +11,9 @@ export interface EventFilterValues {
   search: string;
   venueId: string;
   category: string;
+  startDate: string;
+  endDate: string;
+  minPrice: string;
   maxPrice: string;
   sort: EventSortOption;
 }
@@ -19,6 +22,9 @@ export const INITIAL_EVENT_FILTERS: EventFilterValues = {
   search: "",
   venueId: "",
   category: "All",
+  startDate: "",
+  endDate: "",
+  minPrice: "",
   maxPrice: "",
   sort: "date-asc",
 };
@@ -28,6 +34,9 @@ export function hasActiveEventFilters(filters: EventFilterValues): boolean {
     filters.search.trim() ||
       filters.venueId ||
       (filters.category && filters.category !== "All") ||
+      filters.startDate.trim() ||
+      filters.endDate.trim() ||
+      filters.minPrice.trim() ||
       filters.maxPrice.trim() ||
       filters.sort !== "date-asc",
   );
@@ -55,7 +64,10 @@ export function EventFiltersBar({
   const [draft, setDraft] = useState<EventFilterValues>(filters);
   const venueSelectId = useId();
   const sortSelectId = useId();
+  const minPriceId = useId();
   const priceSliderId = useId();
+  const startDateId = useId();
+  const endDateId = useId();
 
   useEffect(() => {
     setDraft(filters);
@@ -174,7 +186,61 @@ export function EventFiltersBar({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 border-2 border-ink bg-surface-muted px-2.5 py-1">
+              <label
+                htmlFor={startDateId}
+                className="font-mono text-[10px] font-bold uppercase text-ink"
+              >
+                From date
+              </label>
+              <input
+                id={startDateId}
+                name="startDate"
+                type="date"
+                value={draft.startDate}
+                onChange={(e) => handleImmediateUpdate({ startDate: e.target.value })}
+                className="bg-transparent font-mono text-xs font-bold text-ink focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 border-2 border-ink bg-surface-muted px-2.5 py-1">
+              <label
+                htmlFor={endDateId}
+                className="font-mono text-[10px] font-bold uppercase text-ink"
+              >
+                To date
+              </label>
+              <input
+                id={endDateId}
+                name="endDate"
+                type="date"
+                value={draft.endDate}
+                onChange={(e) => handleImmediateUpdate({ endDate: e.target.value })}
+                className="bg-transparent font-mono text-xs font-bold text-ink focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 border-2 border-ink bg-surface-muted px-2.5 py-1">
+              <label
+                htmlFor={minPriceId}
+                className="font-mono text-[10px] font-bold uppercase text-ink"
+              >
+                Min ₹
+              </label>
+              <input
+                id={minPriceId}
+                name="minPrice"
+                type="number"
+                min={0}
+                step={100}
+                placeholder="0"
+                value={draft.minPrice}
+                onChange={(e) => setDraft((prev) => ({ ...prev, minPrice: e.target.value }))}
+                className="w-20 bg-transparent font-mono text-xs font-bold text-ink focus:outline-none"
+              />
+            </div>
+
             <div className="flex items-center gap-2.5 border-2 border-ink bg-surface-muted px-3 py-1.5">
               <label
                 htmlFor={priceSliderId}

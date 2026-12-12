@@ -168,7 +168,7 @@ describe("EventsPage", () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        "/api/events?search=Diljit&sort=date-asc",
+        "/api/events/search?search=Diljit&sort=date-asc",
         expect.anything(),
       );
     });

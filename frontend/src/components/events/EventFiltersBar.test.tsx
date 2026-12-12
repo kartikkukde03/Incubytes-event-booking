@@ -41,4 +41,34 @@ describe("EventFiltersBar", () => {
       expect.objectContaining({ category: "Concert" }),
     );
   });
+
+  it("supports min price and start/end date range filters", async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+
+    render(
+      <EventFiltersBar
+        filters={INITIAL_EVENT_FILTERS}
+        venues={sampleVenues}
+        categoryCounts={{ All: 8, Concert: 4 }}
+        resultCount={8}
+        onApply={onApply}
+        onReset={vi.fn()}
+        isLoading={false}
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Min ₹"), "1000");
+    await user.type(screen.getByLabelText("From date"), "2027-01-01");
+    await user.type(screen.getByLabelText("To date"), "2027-02-01");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        minPrice: "1000",
+        startDate: "2027-01-01",
+        endDate: "2027-02-01",
+      }),
+    );
+  });
 });

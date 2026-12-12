@@ -79,6 +79,9 @@ export interface EventFeedQueryParams {
   search?: string;
   venue_id?: number | string;
   category?: string;
+  start_date?: string;
+  end_date?: string;
+  min_price?: number | string;
   max_price?: number | string;
   sort?: string;
 }
